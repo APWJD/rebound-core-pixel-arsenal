@@ -1,0 +1,8 @@
+# Godot 4+ specific ignores
+.godot/
+
+# macOS
+.DS_Store
+
+# Local packaged zip artifact (built from index.html + cover.png)
+rebound_core_itch.zip

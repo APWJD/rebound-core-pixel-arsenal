@@ -1,0 +1,28 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/kinetic_orb.gd" id="1_orb"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_orb"]
+radius = 12.0
+
+[node name="KineticOrb" type="CharacterBody2D"]
+collision_layer = 8
+collision_mask = 5
+script = ExtResource("1_orb")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_orb")
+
+[node name="TrailLine" type="Line2D" parent="."]
+top_level = true
+width = 12.0
+default_color = Color(0.18, 0.9, 1, 0.68)
+
+[node name="ShadowSprite" type="Sprite2D" parent="."]
+position = Vector2(0, 13)
+
+[node name="OrbSprite" type="Sprite2D" parent="."]
+
+[node name="SparkParticles" type="GPUParticles2D" parent="."]
+amount = 18
+lifetime = 0.28

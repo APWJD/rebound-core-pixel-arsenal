@@ -1,0 +1,26 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/bumper.gd" id="1_bumper"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_bumper"]
+radius = 26.0
+
+[node name="Bumper" type="StaticBody2D"]
+collision_layer = 1
+collision_mask = 0
+script = ExtResource("1_bumper")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_bumper")
+
+[node name="ShadowSprite" type="Sprite2D" parent="."]
+position = Vector2(0, 16)
+
+[node name="BumperSprite" type="Sprite2D" parent="."]
+
+[node name="HitBurstParticles" type="GPUParticles2D" parent="."]
+emitting = false
+amount = 16
+lifetime = 0.36
+one_shot = true
+explosiveness = 0.95

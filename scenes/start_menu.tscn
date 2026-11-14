@@ -1,0 +1,101 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/start_menu.gd" id="1_start"]
+
+[node name="StartMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_start")
+
+[node name="BackdropHolder" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="MainMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="MainVBox" type="VBoxContainer" parent="MainMargin"]
+layout_mode = 2
+alignment = 1
+
+[node name="HeaderBox" type="VBoxContainer" parent="MainMargin/MainVBox"]
+layout_mode = 2
+
+[node name="TitleLabel" type="Label" parent="MainMargin/MainVBox/HeaderBox"]
+layout_mode = 2
+text = "REBOUND CORE // PIXEL ARSENAL"
+horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="MainMargin/MainVBox/HeaderBox"]
+layout_mode = 2
+text = "CHOOSE OPERATIVE, WEAPON & STARTING MAP"
+horizontal_alignment = 1
+
+[node name="CharSectionLabel" type="Label" parent="MainMargin/MainVBox"]
+layout_mode = 2
+text = "1. CHOOSE OPERATIVE & SIGNATURE WEAPON   [KEYS 1-5  OR  A / D  OR  CLICK]"
+horizontal_alignment = 1
+
+[node name="CharRow" type="HBoxContainer" parent="MainMargin/MainVBox"]
+layout_mode = 2
+alignment = 1
+
+[node name="MapSectionLabel" type="Label" parent="MainMargin/MainVBox"]
+layout_mode = 2
+text = "2. CHOOSE CAMPAIGN SECTOR OR LAUNCH ∞ INFINITE ABYSS   [Q / E  OR  KEY I]"
+horizontal_alignment = 1
+
+[node name="MapRow" type="GridContainer" parent="MainMargin/MainVBox"]
+layout_mode = 2
+size_flags_horizontal = 4
+columns = 3
+
+[node name="LaunchRow" type="HBoxContainer" parent="MainMargin/MainVBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="LoadoutSummaryLabel" type="Label" parent="MainMargin/MainVBox/LaunchRow"]
+layout_mode = 2
+text = "READY: VANGUARD REX [RICOCHET GUN]   ►   SECTOR 01 // NEON LAB"
+
+[node name="DeployButton" type="Button" parent="MainMargin/MainVBox/LaunchRow"]
+custom_minimum_size = Vector2(256, 40)
+layout_mode = 2
+text = "DEPLOY CAMPAIGN [SPACE]"
+
+[node name="InfiniteButton" type="Button" parent="MainMargin/MainVBox/LaunchRow"]
+custom_minimum_size = Vector2(284, 40)
+layout_mode = 2
+text = "∞ INFINITE MODE [KEY I]"
+
+[node name="FooterHintLabel" type="Label" parent="MainMargin/MainVBox"]
+layout_mode = 2
+text = "[WASD] Move  •  [LMB/J] Fire (MP) & Parry (+MP)  •  [Space/RMB] Wall Dash  •  [Shift/E] Recall  •  [Q/F] Nova  •  Infinite Mode: Escalating Foes, Bosses & Ball Hurt!"
+horizontal_alignment = 1
+
+[node name="ScanlineHolder" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[connection signal="pressed" from="MainMargin/MainVBox/LaunchRow/DeployButton" to="." method="_on_deploy_pressed"]
+[connection signal="pressed" from="MainMargin/MainVBox/LaunchRow/InfiniteButton" to="." method="_on_infinite_pressed"]

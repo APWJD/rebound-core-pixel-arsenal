@@ -1,0 +1,28 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemy_bolt.gd" id="1_bolt"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_bolt"]
+radius = 8.0
+
+[node name="EnemyBolt" type="CharacterBody2D"]
+collision_layer = 16
+collision_mask = 3
+script = ExtResource("1_bolt")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_bolt")
+
+[node name="TrailLine" type="Line2D" parent="."]
+top_level = true
+width = 8.0
+default_color = Color(1, 0.22, 0.38, 0.7)
+
+[node name="BoltSprite" type="Sprite2D" parent="."]
+
+[node name="LifetimeTimer" type="Timer" parent="."]
+wait_time = 6.0
+one_shot = true
+autostart = true
+
+[connection signal="timeout" from="LifetimeTimer" to="." method="_on_lifetime_timeout"]

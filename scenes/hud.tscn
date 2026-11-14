@@ -1,0 +1,304 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/hud.gd" id="1_hud"]
+
+[node name="HUD" type="CanvasLayer"]
+script = ExtResource("1_hud")
+
+[node name="RootControl" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="TopBar" type="MarginContainer" parent="RootControl"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 148.0
+grow_horizontal = 2
+
+[node name="TopRow" type="HBoxContainer" parent="RootControl/TopBar"]
+layout_mode = 2
+
+[node name="HealthPanel" type="VBoxContainer" parent="RootControl/TopBar/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="LoadoutLabel" type="Label" parent="RootControl/TopBar/TopRow/HealthPanel"]
+layout_mode = 2
+text = "VANGUARD REX // RICOCHET GUN"
+
+[node name="HealthTitle" type="Label" parent="RootControl/TopBar/TopRow/HealthPanel"]
+layout_mode = 2
+text = "CORE INTEGRITY // RALLY SHIELD"
+
+[node name="BarBackground" type="ColorRect" parent="RootControl/TopBar/TopRow/HealthPanel"]
+custom_minimum_size = Vector2(280, 16)
+layout_mode = 2
+size_flags_horizontal = 0
+color = Color(0.06, 0.08, 0.14, 0.96)
+
+[node name="RallyBar" type="ColorRect" parent="RootControl/TopBar/TopRow/HealthPanel/BarBackground"]
+layout_mode = 0
+offset_right = 0.0
+offset_bottom = 16.0
+color = Color(1, 0.64, 0.14, 0.96)
+
+[node name="HealthBar" type="ColorRect" parent="RootControl/TopBar/TopRow/HealthPanel/BarBackground"]
+layout_mode = 0
+offset_right = 280.0
+offset_bottom = 16.0
+color = Color(0.16, 0.92, 0.88, 1)
+
+[node name="StatusLabel" type="Label" parent="RootControl/TopBar/TopRow/HealthPanel"]
+layout_mode = 2
+text = "82 / 82 HP"
+
+[node name="MpBarBg" type="ColorRect" parent="RootControl/TopBar/TopRow/HealthPanel"]
+custom_minimum_size = Vector2(280, 12)
+layout_mode = 2
+size_flags_horizontal = 0
+color = Color(0.05, 0.07, 0.16, 0.96)
+
+[node name="MpBar" type="ColorRect" parent="RootControl/TopBar/TopRow/HealthPanel/MpBarBg"]
+layout_mode = 0
+offset_right = 280.0
+offset_bottom = 12.0
+color = Color(0.24, 0.58, 1, 1)
+
+[node name="MpLabel" type="Label" parent="RootControl/TopBar/TopRow/HealthPanel"]
+layout_mode = 2
+text = "100 / 100 MP"
+
+[node name="ChargeBarBg" type="ColorRect" parent="RootControl/TopBar/TopRow/HealthPanel"]
+custom_minimum_size = Vector2(280, 9)
+layout_mode = 2
+size_flags_horizontal = 0
+color = Color(0.06, 0.07, 0.13, 0.96)
+
+[node name="OverchargeBar" type="ColorRect" parent="RootControl/TopBar/TopRow/HealthPanel/ChargeBarBg"]
+layout_mode = 0
+offset_right = 70.0
+offset_bottom = 9.0
+color = Color(0.28, 0.86, 1, 1)
+
+[node name="ChargeLabel" type="Label" parent="RootControl/TopBar/TopRow/HealthPanel"]
+layout_mode = 2
+text = "OVERCHARGE [Q/F]: 25%"
+
+[node name="CenterWavePanel" type="VBoxContainer" parent="RootControl/TopBar/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SectorLabel" type="Label" parent="RootControl/TopBar/TopRow/CenterWavePanel"]
+layout_mode = 2
+text = "SECTOR 01 // NEON LAB"
+horizontal_alignment = 1
+
+[node name="WaveLabel" type="Label" parent="RootControl/TopBar/TopRow/CenterWavePanel"]
+layout_mode = 2
+text = "WAVE 1 / 4"
+horizontal_alignment = 1
+
+[node name="EnemiesLabel" type="Label" parent="RootControl/TopBar/TopRow/CenterWavePanel"]
+layout_mode = 2
+text = "HOSTILES ACTIVE: 0"
+horizontal_alignment = 1
+
+[node name="StatusHintLabel" type="Label" parent="RootControl/TopBar/TopRow/CenterWavePanel"]
+layout_mode = 2
+text = "[M] CHIPTUNE: ON   •   [F1] CRT: ON"
+horizontal_alignment = 1
+
+[node name="ScorePanel" type="VBoxContainer" parent="RootControl/TopBar/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ScoreLabel" type="Label" parent="RootControl/TopBar/TopRow/ScorePanel"]
+layout_mode = 2
+text = "SCORE: 0000000"
+horizontal_alignment = 2
+
+[node name="TierLabel" type="Label" parent="RootControl/TopBar/TopRow/ScorePanel"]
+layout_mode = 2
+text = "ORB TIER: 1x / 5x BOUNCE"
+horizontal_alignment = 2
+
+[node name="ComboLabel" type="Label" parent="RootControl/TopBar/TopRow/ScorePanel"]
+layout_mode = 2
+text = "STYLE COMBO: x1.0"
+horizontal_alignment = 2
+
+[node name="ComboBarBg" type="ColorRect" parent="RootControl/TopBar/TopRow/ScorePanel"]
+custom_minimum_size = Vector2(180, 6)
+layout_mode = 2
+size_flags_horizontal = 8
+color = Color(0.08, 0.1, 0.18, 0.92)
+
+[node name="ComboBar" type="ColorRect" parent="RootControl/TopBar/TopRow/ScorePanel/ComboBarBg"]
+layout_mode = 0
+offset_right = 0.0
+offset_bottom = 6.0
+color = Color(1, 0.84, 0.24, 1)
+
+[node name="BossBarPanel" type="VBoxContainer" parent="RootControl"]
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -270.0
+offset_top = -78.0
+offset_right = 270.0
+offset_bottom = -36.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="BossTitleLabel" type="Label" parent="RootControl/BossBarPanel"]
+layout_mode = 2
+text = "OVERLORD AEGIS // CONTAINMENT WARDEN"
+horizontal_alignment = 1
+
+[node name="BossBarBg" type="ColorRect" parent="RootControl/BossBarPanel"]
+custom_minimum_size = Vector2(520, 16)
+layout_mode = 2
+size_flags_horizontal = 4
+color = Color(0.1, 0.05, 0.14, 0.96)
+
+[node name="BossBarFill" type="ColorRect" parent="RootControl/BossBarPanel/BossBarBg"]
+layout_mode = 0
+offset_right = 520.0
+offset_bottom = 16.0
+color = Color(0.96, 0.2, 0.44, 1)
+
+[node name="HintLabel" type="Label" parent="RootControl"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -28.0
+offset_bottom = -6.0
+grow_horizontal = 2
+grow_vertical = 0
+horizontal_alignment = 1
+
+[node name="BannerLabel" type="Label" parent="RootControl"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -460.0
+offset_top = 136.0
+offset_right = 460.0
+offset_bottom = 184.0
+grow_horizontal = 2
+horizontal_alignment = 1
+
+[node name="UpgradeOverlay" type="ColorRect" parent="RootControl"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.02, 0.06, 0.88)
+
+[node name="UpgradeCenter" type="VBoxContainer" parent="RootControl/UpgradeOverlay"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -480.0
+offset_top = -238.0
+offset_right = 480.0
+offset_bottom = 238.0
+grow_horizontal = 2
+grow_vertical = 2
+alignment = 1
+
+[node name="UpgradeTitle" type="Label" parent="RootControl/UpgradeOverlay/UpgradeCenter"]
+layout_mode = 2
+text = "WAVE CLEARED // CHOOSE PIXEL AUGMENT"
+horizontal_alignment = 1
+
+[node name="UpgradeSubtitle" type="Label" parent="RootControl/UpgradeOverlay/UpgradeCenter"]
+layout_mode = 2
+text = "Click a Cartridge or press [1]  [2]  [3]"
+horizontal_alignment = 1
+
+[node name="CardRow" type="HBoxContainer" parent="RootControl/UpgradeOverlay/UpgradeCenter"]
+layout_mode = 2
+alignment = 1
+
+[node name="OverlayPanel" type="ColorRect" parent="RootControl"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.03, 0.07, 0.86)
+
+[node name="ModalBox" type="VBoxContainer" parent="RootControl/OverlayPanel"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -350.0
+offset_top = -180.0
+offset_right = 350.0
+offset_bottom = 180.0
+grow_horizontal = 2
+grow_vertical = 2
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="RootControl/OverlayPanel/ModalBox"]
+layout_mode = 2
+text = "SECTOR CLEARED"
+horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="RootControl/OverlayPanel/ModalBox"]
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="StatsLabel" type="Label" parent="RootControl/OverlayPanel/ModalBox"]
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="ButtonRow" type="HBoxContainer" parent="RootControl/OverlayPanel/ModalBox"]
+layout_mode = 2
+alignment = 1
+
+[node name="ActionButton" type="Button" parent="RootControl/OverlayPanel/ModalBox/ButtonRow"]
+custom_minimum_size = Vector2(260, 46)
+layout_mode = 2
+text = "NEXT LEVEL ►"
+
+[node name="MenuButton" type="Button" parent="RootControl/OverlayPanel/ModalBox/ButtonRow"]
+custom_minimum_size = Vector2(250, 46)
+layout_mode = 2
+text = "START PAGE / HEROES"
+
+[node name="ScanlineOverlay" type="Control" parent="RootControl"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[connection signal="pressed" from="RootControl/OverlayPanel/ModalBox/ButtonRow/ActionButton" to="." method="_on_action_button_pressed"]
+[connection signal="pressed" from="RootControl/OverlayPanel/ModalBox/ButtonRow/MenuButton" to="." method="_on_menu_button_pressed"]
