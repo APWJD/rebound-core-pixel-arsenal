@@ -80,12 +80,6 @@
    - **`releases/windows/ReboundCore.exe`** (and `releases/ReboundCore-Windows.zip`) — Single-file 64-bit Windows executable with `.pck` embedded.
 2. **Or Export Directly from Godot Editor**:
    Open **Project -> Export...** and use **`macOS (DMG)`** or **`Windows Desktop (EXE)`** (defined in `export_presets.cfg`).
-3. **Publish to GitHub Releases**:
-   Run the one-step release publisher (builds macOS `.dmg`, Windows `.exe`, and Web `.zip`, commits/pushes `main`, and publishes the GitHub Release — or triggers GitHub Actions automatically if `gh` isn't signed in):
-   ```bash
-   zsh publish_github_release.command
-   ```
-   Or push a version tag directly (`git tag v1.2.0 && git push origin v1.2.0`) to trigger [`.github/workflows/release_builds.yml`](.github/workflows/release_builds.yml).
 
 ### 3. Open or Play Natively in Godot Engine (Godot 4.x)
 1. Open **Godot 4.x** and import `project.godot`, or run:
