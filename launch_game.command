@@ -2,7 +2,9 @@
 set -euo pipefail
 
 GAME_DIR="${0:A:h}"
-if [[ ! -f "$GAME_DIR/project.godot" && -f "$HOME/Desktop/Game/project.godot" ]]; then
+if [[ ! -f "$GAME_DIR/project.godot" && -f "$HOME/Documents/Game/project.godot" ]]; then
+  GAME_DIR="$HOME/Documents/Game"
+elif [[ ! -f "$GAME_DIR/project.godot" && -f "$HOME/Desktop/Game/project.godot" ]]; then
   GAME_DIR="$HOME/Desktop/Game"
 fi
 
@@ -27,6 +29,15 @@ elif pgrep -f "godot --path $GAME_DIR" >/dev/null 2>&1; then
 fi
 
 find_godot_binary() {
+  if [[ -f "$GAME_DIR/.godot/editor/project_metadata.cfg" ]]; then
+    local meta_bin
+    meta_bin="$(sed -n 's/^executable_path="\(.*\)"$/\1/p' "$GAME_DIR/.godot/editor/project_metadata.cfg" | head -n 1)"
+    if [[ -n "$meta_bin" && -x "$meta_bin" ]]; then
+      echo "$meta_bin"
+      return 0
+    fi
+  fi
+
   local exact_candidates=(
     "/Applications/Godot.app/Contents/MacOS/Godot"
     "/Applications/Godot_mono.app/Contents/MacOS/Godot"
@@ -50,6 +61,7 @@ find_godot_binary() {
     "$HOME"/Applications/*Godot*.app/Contents/MacOS/Godot
     "$HOME"/Desktop/*Godot*.app/Contents/MacOS/Godot
     "$HOME"/Downloads/*Godot*.app/Contents/MacOS/Godot
+    /private/var/folders/*/*/T/AppTranslocation/*/d/*Godot*.app/Contents/MacOS/Godot
   )
   unsetopt NULL_GLOB
 

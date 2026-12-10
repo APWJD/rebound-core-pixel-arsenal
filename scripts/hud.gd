@@ -14,17 +14,26 @@ const BOSS_BAR_WIDTH: float = 520.0
 const BOSS_BAR_HEIGHT: float = 16.0
 
 class ScanlineCanvas extends Control:
+	static var _scanline_tex: ImageTexture = null
+
 	func _ready() -> void:
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if _scanline_tex == null:
+			var img: Image = Image.create(4, 4, false, Image.FORMAT_RGBA8)
+			var line_col: Color = Color(0.01, 0.01, 0.03, 0.20)
+			var clear_col: Color = Color(0.0, 0.0, 0.0, 0.0)
+			for x: int in range(4):
+				img.set_pixel(x, 0, line_col)
+				img.set_pixel(x, 1, line_col)
+				img.set_pixel(x, 2, clear_col)
+				img.set_pixel(x, 3, clear_col)
+			_scanline_tex = ImageTexture.create_from_image(img)
 
 	func _draw() -> void:
 		var vp_size: Vector2 = size
-		var line_col: Color = Color(0.01, 0.01, 0.03, 0.20)
-		var y: float = 0.0
-		while y < vp_size.y:
-			draw_rect(Rect2(0.0, y, vp_size.x, 2.0), line_col, true)
-			y += 4.0
+		if _scanline_tex != null:
+			draw_texture_rect(_scanline_tex, Rect2(Vector2.ZERO, vp_size), true)
 		draw_rect(Rect2(0.0, 0.0, vp_size.x, vp_size.y), Color(0.02, 0.05, 0.10, 0.28), false, 8.0)
 
 @onready var root_control: Control = $RootControl
@@ -142,7 +151,7 @@ func _ready() -> void:
 	boss_bar_fill.color = Color(0.96, 0.22, 0.44, 1.0)
 	boss_bar_panel.visible = false
 
-	hint_label.text = "[WASD] Move  |  [LMB/J] Fire (MP) & Parry (+MP)  |  [Space/RMB] Wall Dash (+MP)  |  [Shift/E] Recall  |  [Q/F] Nova  |  Watch Pellet Ball (-5 HP)!"
+	hint_label.text = "[WASD] Move  |  [LMB/J] Fire & Parry  |  [Space/RMB] Dash  |  [R] Heal Skill (MP)  |  [Shift/E] Recall  |  [Q/F] Nova  |  Pellet Ball Hits All!"
 	banner_label.modulate.a = 0.0
 	upgrade_overlay.visible = false
 	overlay_panel.visible = false
@@ -320,15 +329,17 @@ func update_health(current_hp: float, rally_hp: float, max_hp: float) -> void:
 
 	if hp_ratio <= 0.30:
 		health_bar.color = Color(1.0, 0.24, 0.40, 1.0)
-		health_title.text = "CORE CRITICAL // OVERDRIVE!"
+		health_title.text = "CORE CRITICAL // PRESS [R] TO HEAL!"
 		health_title.add_theme_color_override("font_color", Color(1.0, 0.38, 0.50, 1.0))
 	else:
 		health_bar.color = Color(0.16, 0.92, 0.88, 1.0)
-		health_title.text = "CORE INTEGRITY // RALLY SHIELD"
+		health_title.text = "CORE INTEGRITY // [R] SUPPLEMENT"
 		health_title.add_theme_color_override("font_color", Color(0.75, 0.90, 1.0, 1.0))
 
 	if rally_hp >= 1.0:
-		status_label.text = "%d / %d HP  (+%d RALLY)" % [int(ceil(current_hp)), int(round(max_hp)), int(round(rally_hp))]
+		status_label.text = "%d / %d HP  (+%d RSV — [R] HEAL)" % [int(ceil(current_hp)), int(round(max_hp)), int(round(rally_hp))]
+	elif current_hp < max_hp - 0.1:
+		status_label.text = "%d / %d HP  ([R] SUPPLEMENT)" % [int(ceil(current_hp)), int(round(max_hp))]
 	else:
 		status_label.text = "%d / %d HP" % [int(ceil(current_hp)), int(round(max_hp))]
 
@@ -367,20 +378,24 @@ func update_wave(wave_num: int, total_waves: int, enemies_alive: int, is_boss_wa
 		wave_label.add_theme_color_override("font_color", Color(0.95, 0.98, 1.0, 1.0))
 	enemies_label.text = "HOSTILES ACTIVE: %d" % enemies_alive
 	enemies_label.add_theme_color_override("font_color", Color(0.68, 0.86, 0.98, 0.95))
-	hint_label.text = "[WASD] Move  |  [LMB/J] Fire (MP) & Parry (+MP)  |  [Space/RMB] Wall Dash (+MP)  |  [Shift/E] Recall  |  [Q/F] Nova  |  Watch Pellet Ball (-5 HP)!"
+	hint_label.text = "[WASD] Move  |  [LMB/J] Fire & Parry  |  [Space/RMB] Dash  |  [R] Heal Skill (MP)  |  [Shift/E] Recall  |  [Q/F] Nova  |  Pellet Ball Hits All!"
 
-func update_infinite_wave(wave_num: int, enemies_alive: int, atk_mult: float, ball_dmg: float, is_boss_wave: bool = false) -> void:
-	if is_boss_wave:
+func update_infinite_wave(wave_num: int, enemies_alive: int, atk_mult: float, ball_dmg: float, is_boss_wave: bool = false, hp_mult: float = 1.0) -> void:
+	if is_boss_wave and wave_num % 25 == 0:
+		wave_label.text = "∞ WAVE %d // APEX SOVEREIGN" % wave_num
+		wave_label.add_theme_color_override("font_color", Color(1.0, 0.30, 0.88, 1.0))
+	elif is_boss_wave:
 		wave_label.text = "∞ WAVE %d // ABYSSAL BOSS" % wave_num
 		wave_label.add_theme_color_override("font_color", Color(1.0, 0.36, 0.72, 1.0))
 	else:
 		wave_label.text = "∞ WAVE %d // ENDLESS RIFT" % wave_num
 		wave_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.34, 1.0))
 	var atk_pct: int = int(round((atk_mult - 1.0) * 100.0))
+	var hp_pct: int = int(round((hp_mult - 1.0) * 100.0))
 	var ball_i: int = int(round(ball_dmg))
-	enemies_label.text = "FOES: %d  •  ENEMY ATK +%d%%  •  BALL HURT -%d HP" % [enemies_alive, atk_pct, ball_i]
+	enemies_label.text = "FOES: %d  •  HP +%d%%  •  ATK +%d%%  •  BALL -%d HP" % [enemies_alive, hp_pct, atk_pct, ball_i]
 	enemies_label.add_theme_color_override("font_color", Color(1.0, 0.78, 0.42, 0.98))
-	hint_label.text = "[WASD] Move  |  [LMB/J] Fire & Parry  |  [Space/RMB] Wall Dash  |  [Shift/E] Recall  |  [Q/F] Nova  |  INFINITE BALL HURT: -%d HP!" % ball_i
+	hint_label.text = "[WASD] Move  |  [LMB/J] Fire & Parry  |  [Space/RMB] Dash  |  [R] Heal Skill (MP)  |  [Shift/E] Safe Recall  |  [Q/F] Nova  |  BALL HURT: -%d HP!" % ball_i
 
 func update_score(score: int) -> void:
 	score_label.text = "SCORE: %07d" % score
@@ -589,14 +604,14 @@ func show_end_modal(victory: bool, has_next_level: bool, sector_name: String, sc
 		title_label.text = "INFINITE ABYSS // WAVE %d REACHED" % infinite_wave_reached
 		title_label.add_theme_color_override("font_color", Color(1.0, 0.44, 0.86, 1.0))
 		subtitle_label.text = "Best Infinite Wave: W%d  •  Rank %s" % [best_w, rank]
-		action_button.text = "NEW INFINITE RUN [R / CLICK]"
+		action_button.text = "NEW INFINITE RUN [T / CLICK]"
 		menu_button.text = "START PAGE / HEROES"
 		stats_label.text = (
 			"INFINITE WAVE REACHED: %d (BEST: %d)\n" % [infinite_wave_reached, best_w]
 			+ "FINAL SCORE: %d\n" % score
 			+ "PEAK ORB TIER: %dx\n" % max_tier_reached
 			+ "PROJECTILES PARRIED: %d\n" % parries
-			+ "RALLY HP BOUNCED BACK: %d HP  •  AUGMENTS: %d" % [int(round(hp_recovered)), upgrades_count]
+			+ "CORE HP SUPPLEMENTED: %d HP  •  AUGMENTS: %d" % [int(round(hp_recovered)), upgrades_count]
 		)
 		action_button.grab_focus()
 		return
@@ -609,20 +624,20 @@ func show_end_modal(victory: bool, has_next_level: bool, sector_name: String, sc
 	elif victory:
 		title_label.text = "CAMPAIGN COMPLETE // YOU BOUNCED BACK!"
 		title_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.28, 1.0))
-		subtitle_label.text = "Seraph Omega & All 6 Sectors Shattered — Rank %s" % rank
-		action_button.text = "REPLAY SECTOR [R]"
+		subtitle_label.text = "Oblivion Sovereign & All %d Sectors Shattered — Rank %s" % [GameData.LEVELS.size(), rank]
+		action_button.text = "REPLAY SECTOR [T]"
 	else:
 		title_label.text = "CORE SHATTERED"
 		title_label.add_theme_color_override("font_color", Color(1.0, 0.30, 0.44, 1.0))
 		subtitle_label.text = "Momentum Lost — Retry Sector or Switch Loadout!"
-		action_button.text = "BOUNCE BACK [R / CLICK]"
+		action_button.text = "BOUNCE BACK [T / CLICK]"
 
 	menu_button.text = "START PAGE / HEROES"
 	stats_label.text = (
 		"SCORE: %d\n" % score
 		+ "PEAK ORB TIER: %dx\n" % max_tier_reached
 		+ "PROJECTILES PARRIED: %d\n" % parries
-		+ "RALLY HP BOUNCED BACK: %d HP\n" % int(round(hp_recovered))
+		+ "CORE HP SUPPLEMENTED: %d HP\n" % int(round(hp_recovered))
 		+ "AUGMENTS INSTALLED: %d" % upgrades_count
 	)
 	action_button.grab_focus()
@@ -638,11 +653,11 @@ func show_pause_modal(paused: bool) -> void:
 	overlay_panel.visible = true
 	title_label.text = "SYSTEM PAUSED"
 	title_label.add_theme_color_override("font_color", Color(0.35, 0.92, 1.0, 1.0))
-	subtitle_label.text = "[ESC / P] Resume   •   [M] Music   •   [F1] CRT   •   [R] Restart"
+	subtitle_label.text = "[ESC / P] Resume   •   [R] Core Supplement   •   [M] Music   •   [F1] CRT   •   [T] Restart"
 	stats_label.text = (
-		"• Fire Weapons with MP [LMB / J] — Parry Bolts & Wall-Dash [Space / RMB] to refill MP!\n"
-		+ "• Core Integrity is razor-sharp — watch out for the hurting Pellet Ball & Rally back HP!\n"
-		+ "• In Infinite Mode, Foes, Enemy Attack & Pellet Ball Hurt escalate every wave!"
+		"• Core Integrity NEVER auto-heals — press [R] (costs MP) to supplement Core Integrity!\n"
+		+ "• Pellet Ball deals -5 HP hurt & pellets out BOTH Enemies and Players — slam foes into walls!\n"
+		+ "• Raid Bosses boast 10x HP & +75% Bullet-Hell Barrage — parry bolts to fuel MP & Reserve!"
 	)
 	action_button.text = "RESUME [CLICK / ESC]"
 	menu_button.text = "START PAGE / HEROES"

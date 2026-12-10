@@ -1,5 +1,73 @@
 extends Node
 
+const MAX_ACTIVE_PLAYER_PROJS: int = 44
+
+var _shared_bullet_shape: CircleShape2D = null
+var _shared_molotov_shape: CircleShape2D = null
+var _shared_trail_curve: Curve = null
+var _shared_add_mat: CanvasItemMaterial = null
+
+var _cache_frame_enemies: int = -1
+var _cached_enemies: Array[Node] = []
+var _cache_frame_orbs: int = -1
+var _cached_orbs: Array[Node] = []
+var _cache_frame_bolts: int = -1
+var _cached_hostile_bolts: Array[Node] = []
+
+func get_shared_bullet_shape() -> CircleShape2D:
+	if _shared_bullet_shape == null:
+		_shared_bullet_shape = CircleShape2D.new()
+		_shared_bullet_shape.radius = 6.0
+	return _shared_bullet_shape
+
+func get_shared_molotov_shape() -> CircleShape2D:
+	if _shared_molotov_shape == null:
+		_shared_molotov_shape = CircleShape2D.new()
+		_shared_molotov_shape.radius = 8.0
+	return _shared_molotov_shape
+
+func get_shared_trail_curve() -> Curve:
+	if _shared_trail_curve == null:
+		_shared_trail_curve = Curve.new()
+		_shared_trail_curve.add_point(Vector2(0.0, 0.0))
+		_shared_trail_curve.add_point(Vector2(1.0, 1.0))
+	return _shared_trail_curve
+
+func get_shared_add_mat() -> CanvasItemMaterial:
+	if _shared_add_mat == null:
+		_shared_add_mat = CanvasItemMaterial.new()
+		_shared_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	return _shared_add_mat
+
+func get_cached_enemies(tree: SceneTree) -> Array[Node]:
+	var f: int = Engine.get_physics_frames()
+	if _cache_frame_enemies != f:
+		_cache_frame_enemies = f
+		_cached_enemies = tree.get_nodes_in_group("enemies")
+	return _cached_enemies
+
+func get_cached_orbs(tree: SceneTree) -> Array[Node]:
+	var f: int = Engine.get_physics_frames()
+	if _cache_frame_orbs != f:
+		_cache_frame_orbs = f
+		_cached_orbs = tree.get_nodes_in_group("kinetic_orb")
+	return _cached_orbs
+
+func get_cached_hostile_bolts(tree: SceneTree) -> Array[Node]:
+	var f: int = Engine.get_physics_frames()
+	if _cache_frame_bolts != f:
+		_cache_frame_bolts = f
+		_cached_hostile_bolts = tree.get_nodes_in_group("hostile_bolts")
+	return _cached_hostile_bolts
+
+func _trim_player_projs(parent_node: Node) -> void:
+	if parent_node == null:
+		return
+	while parent_node.get_child_count() >= MAX_ACTIVE_PLAYER_PROJS:
+		var oldest: Node = parent_node.get_child(0)
+		parent_node.remove_child(oldest)
+		oldest.queue_free()
+
 class RicochetBullet extends CharacterBody2D:
 	var owner_player: Node2D = null
 	var proj_parent: Node = null
@@ -17,14 +85,13 @@ class RicochetBullet extends CharacterBody2D:
 	var _life: float = 2.4
 	var _sprite: Sprite2D = null
 	var _trail: Line2D = null
+	var _last_trail_pos: Vector2 = Vector2(99999.0, 99999.0)
 
 	func _ready() -> void:
 		collision_layer = 0
 		collision_mask = 5
 		var shape_node: CollisionShape2D = CollisionShape2D.new()
-		var circle: CircleShape2D = CircleShape2D.new()
-		circle.radius = 6.0
-		shape_node.shape = circle
+		shape_node.shape = WeaponEntities.get_shared_bullet_shape()
 		add_child(shape_node)
 
 		_trail = Line2D.new()
@@ -32,13 +99,8 @@ class RicochetBullet extends CharacterBody2D:
 		_trail.global_position = Vector2.ZERO
 		_trail.width = 5.0
 		_trail.default_color = Color(0.28, 0.96, 1.0, 0.72)
-		var curve: Curve = Curve.new()
-		curve.add_point(Vector2(0.0, 0.0))
-		curve.add_point(Vector2(1.0, 1.0))
-		_trail.width_curve = curve
-		var add_mat: CanvasItemMaterial = CanvasItemMaterial.new()
-		add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-		_trail.material = add_mat
+		_trail.width_curve = WeaponEntities.get_shared_trail_curve()
+		_trail.material = WeaponEntities.get_shared_add_mat()
 		add_child(_trail)
 
 		_sprite = Sprite2D.new()
@@ -52,18 +114,19 @@ class RicochetBullet extends CharacterBody2D:
 			queue_free()
 			return
 
+		var tree: SceneTree = get_tree()
 		if homing_strength > 0.01 and velocity.length_squared() > 1.0:
 			var cur_dir: Vector2 = velocity.normalized()
 			var best_dir: Vector2 = cur_dir
 			var best_score: float = 0.25
-			for en: Node in get_tree().get_nodes_in_group("enemies"):
+			for en: Node in WeaponEntities.get_cached_enemies(tree):
 				if not is_instance_valid(en):
 					continue
 				var en2d: Node2D = en as Node2D
 				var offset: Vector2 = en2d.global_position - global_position
-				var dist: float = offset.length()
-				if dist > 8.0 and dist < 340.0:
-					var d_to: Vector2 = offset / dist
+				var dist_sq: float = offset.length_squared()
+				if dist_sq > 64.0 and dist_sq < 115600.0:
+					var d_to: Vector2 = offset / sqrt(dist_sq)
 					var sc: float = cur_dir.dot(d_to)
 					if sc > best_score:
 						best_score = sc
@@ -72,19 +135,19 @@ class RicochetBullet extends CharacterBody2D:
 				velocity = cur_dir.slerp(best_dir, clampf(homing_strength * delta, 0.0, 1.0)).normalized() * speed
 				_sprite.rotation = velocity.angle()
 
-		for orb_n: Node in get_tree().get_nodes_in_group("kinetic_orb"):
+		for orb_n: Node in WeaponEntities.get_cached_orbs(tree):
 			if is_instance_valid(orb_n):
 				var orb2d: Node2D = orb_n as Node2D
-				if orb2d.global_position.distance_to(global_position) <= 20.0 and orb_n.has_method("repulse_smash"):
+				if orb2d.global_position.distance_squared_to(global_position) <= 400.0 and orb_n.has_method("repulse_smash"):
 					orb_n.call("repulse_smash", velocity.normalized(), 1)
-					GameFeel.spawn_burst(global_position, Color(0.28, 0.96, 1.0, 1.0), 10, 0.9, "star")
+					GameFeel.spawn_burst(global_position, Color(0.28, 0.96, 1.0, 1.0), 8, 0.9, "star")
 					queue_free()
 					return
 
-		for bolt_n: Node in get_tree().get_nodes_in_group("enemy_bolts"):
-			if is_instance_valid(bolt_n) and not bool(bolt_n.get("is_deflected")):
+		for bolt_n: Node in WeaponEntities.get_cached_hostile_bolts(tree):
+			if is_instance_valid(bolt_n) and not bool(bolt_n.get("is_boss_bolt")):
 				var b2d: Node2D = bolt_n as Node2D
-				if b2d.global_position.distance_to(global_position) <= 18.0 and bolt_n.has_method("deflect"):
+				if b2d.global_position.distance_squared_to(global_position) <= 324.0 and bolt_n.has_method("deflect"):
 					var parried: bool = bool(bolt_n.call("deflect", velocity.normalized(), 2, aftershock_enabled, homing_strength))
 					if parried and is_instance_valid(owner_player) and owner_player.has_method("notify_remote_parry"):
 						owner_player.call("notify_remote_parry", b2d.global_position)
@@ -136,7 +199,7 @@ class RicochetBullet extends CharacterBody2D:
 					GameFeel.play_gun_shot(_bounces)
 					GameFeel.spawn_burst(hit_pos, _trail.default_color, 7, 0.75, "star")
 
-					if split_on_bounce and is_instance_valid(proj_parent):
+					if split_on_bounce and is_instance_valid(proj_parent) and proj_parent.get_child_count() < WeaponEntities.MAX_ACTIVE_PLAYER_PROJS:
 						split_on_bounce = false
 						var split_b: RicochetBullet = RicochetBullet.new()
 						split_b.global_position = hit_pos + bounced_dir * 8.0
@@ -160,17 +223,19 @@ class RicochetBullet extends CharacterBody2D:
 					queue_free()
 					return
 
-		_trail.add_point(global_position.round())
-		while _trail.get_point_count() > 10:
-			_trail.remove_point(0)
+		if _last_trail_pos.distance_squared_to(global_position) >= 36.0:
+			_last_trail_pos = global_position
+			_trail.add_point(global_position.round())
+			while _trail.get_point_count() > 7:
+				_trail.remove_point(0)
 
 	func _trigger_aftershock(center: Vector2) -> void:
 		GameFeel.play_explosion()
 		GameFeel.spawn_shockwave(center, 88.0, Color(1.0, 0.76, 0.24, 0.95), 0.24, 4.0)
-		for en: Node in get_tree().get_nodes_in_group("enemies"):
+		for en: Node in WeaponEntities.get_cached_enemies(get_tree()):
 			if is_instance_valid(en):
 				var en2d: Node2D = en as Node2D
-				if en2d.global_position.distance_to(center) <= 88.0 and en.has_method("take_kinetic_hit"):
+				if en2d.global_position.distance_squared_to(center) <= 7744.0 and en.has_method("take_kinetic_hit"):
 					var push: Vector2 = (en2d.global_position - center).normalized() * 380.0
 					en.call("take_kinetic_hit", 26.0, push, 2, true)
 
@@ -188,6 +253,7 @@ class CrescentWaveProj extends CharacterBody2D:
 	var _hit_enemies: Dictionary = {}
 	var _sprite: Sprite2D = null
 	var _trail: Line2D = null
+	var _last_trail_pos: Vector2 = Vector2(99999.0, 99999.0)
 
 	func _ready() -> void:
 		collision_layer = 0
@@ -198,18 +264,14 @@ class CrescentWaveProj extends CharacterBody2D:
 		shape_node.shape = circle
 		add_child(shape_node)
 
-		var add_mat: CanvasItemMaterial = CanvasItemMaterial.new()
-		add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		var add_mat: CanvasItemMaterial = WeaponEntities.get_shared_add_mat()
 
 		_trail = Line2D.new()
 		_trail.top_level = true
 		_trail.global_position = Vector2.ZERO
 		_trail.width = 10.0 * scale_mult
 		_trail.default_color = Color(0.76, 0.44, 1.0, 0.65)
-		var curve: Curve = Curve.new()
-		curve.add_point(Vector2(0.0, 0.0))
-		curve.add_point(Vector2(1.0, 1.0))
-		_trail.width_curve = curve
+		_trail.width_curve = WeaponEntities.get_shared_trail_curve()
 		_trail.material = add_mat
 		add_child(_trail)
 
@@ -226,28 +288,31 @@ class CrescentWaveProj extends CharacterBody2D:
 			queue_free()
 			return
 
+		var tree: SceneTree = get_tree()
 		var hit_r: float = 28.0 * scale_mult
-		for orb_n: Node in get_tree().get_nodes_in_group("kinetic_orb"):
+		var hit_r_sq: float = hit_r * hit_r
+		var en_hit_r_sq: float = (hit_r + 12.0) * (hit_r + 12.0)
+		for orb_n: Node in WeaponEntities.get_cached_orbs(tree):
 			if is_instance_valid(orb_n):
 				var orb2d: Node2D = orb_n as Node2D
-				if orb2d.global_position.distance_to(global_position) <= hit_r and orb_n.has_method("repulse_smash"):
+				if orb2d.global_position.distance_squared_to(global_position) <= hit_r_sq and orb_n.has_method("repulse_smash"):
 					orb_n.call("repulse_smash", velocity.normalized(), 2)
 					GameFeel.spawn_burst(global_position, Color(0.82, 0.50, 1.0, 1.0), 12, 0.95, "star")
 
-		for bolt_n: Node in get_tree().get_nodes_in_group("enemy_bolts"):
-			if is_instance_valid(bolt_n) and not bool(bolt_n.get("is_deflected")):
+		for bolt_n: Node in WeaponEntities.get_cached_hostile_bolts(tree):
+			if is_instance_valid(bolt_n) and not bool(bolt_n.get("is_boss_bolt")):
 				var b2d: Node2D = bolt_n as Node2D
-				if b2d.global_position.distance_to(global_position) <= hit_r and bolt_n.has_method("deflect"):
+				if b2d.global_position.distance_squared_to(global_position) <= hit_r_sq and bolt_n.has_method("deflect"):
 					var parried: bool = bool(bolt_n.call("deflect", velocity.normalized(), 3, aftershock_enabled, 1.2))
 					if parried and is_instance_valid(owner_player) and owner_player.has_method("notify_remote_parry"):
 						owner_player.call("notify_remote_parry", b2d.global_position)
 
-		for en: Node in get_tree().get_nodes_in_group("enemies"):
+		for en: Node in WeaponEntities.get_cached_enemies(tree):
 			if is_instance_valid(en) and en.has_method("take_kinetic_hit"):
 				var eid: int = en.get_instance_id()
 				if not _hit_enemies.has(eid):
 					var en2d: Node2D = en as Node2D
-					if en2d.global_position.distance_to(global_position) <= hit_r + 12.0:
+					if en2d.global_position.distance_squared_to(global_position) <= en_hit_r_sq:
 						_hit_enemies[eid] = true
 						var killed: bool = bool(en.call("take_kinetic_hit", current_damage, velocity.normalized() * 440.0, 3, true))
 						GameFeel.play_enemy_hit(3, killed)
@@ -276,9 +341,11 @@ class CrescentWaveProj extends CharacterBody2D:
 				queue_free()
 				return
 
-		_trail.add_point(global_position.round())
-		while _trail.get_point_count() > 9:
-			_trail.remove_point(0)
+		if _last_trail_pos.distance_squared_to(global_position) >= 36.0:
+			_last_trail_pos = global_position
+			_trail.add_point(global_position.round())
+			while _trail.get_point_count() > 7:
+				_trail.remove_point(0)
 
 
 class RefractionLaserFx extends Node2D:
@@ -289,9 +356,7 @@ class RefractionLaserFx extends Node2D:
 
 	func _ready() -> void:
 		z_index = 18
-		var add_mat: CanvasItemMaterial = CanvasItemMaterial.new()
-		add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-		material = add_mat
+		material = WeaponEntities.get_shared_add_mat()
 
 	func _process(delta: float) -> void:
 		_elapsed += delta
@@ -349,10 +414,10 @@ class ChainGrappleHook extends Node2D:
 			owner_player.call("restore_mp", 8.0)
 		if owner_player.has_method("reduce_weapon_cooldown"):
 			owner_player.call("reduce_weapon_cooldown", 0.50)
-		for en: Node in get_tree().get_nodes_in_group("enemies"):
+		for en: Node in WeaponEntities.get_cached_enemies(get_tree()):
 			if is_instance_valid(en) and en.has_method("take_kinetic_hit"):
 				var en2d: Node2D = en as Node2D
-				if en2d.global_position.distance_to(at_pos) <= 130.0:
+				if en2d.global_position.distance_squared_to(at_pos) <= 16900.0:
 					var push: Vector2 = (en2d.global_position - at_pos).normalized() * 380.0
 					en.call("take_kinetic_hit", 30.0, push, 3, true)
 
@@ -363,7 +428,7 @@ class ChainGrappleHook extends Node2D:
 
 		if _retracting:
 			var to_owner: Vector2 = owner_player.global_position - _claw_pos
-			if to_owner.length() <= 26.0:
+			if to_owner.length_squared() <= 676.0:
 				queue_free()
 				return
 			_claw_pos += to_owner.normalized() * 1450.0 * delta
@@ -374,25 +439,26 @@ class ChainGrappleHook extends Node2D:
 		var step_dist: float = 1260.0 * delta
 		var next_pos: Vector2 = _claw_pos + hook_dir * step_dist
 		_traveled += step_dist
+		var tree: SceneTree = get_tree()
 
-		for pk: Node in get_tree().get_nodes_in_group("pickups"):
+		for pk: Node in tree.get_nodes_in_group("pickups"):
 			if is_instance_valid(pk):
 				var pk2d: Node2D = pk as Node2D
-				if pk2d.global_position.distance_to(next_pos) <= 30.0:
+				if pk2d.global_position.distance_squared_to(next_pos) <= 900.0:
 					pk2d.global_position = owner_player.global_position
 
-		for bolt_n: Node in get_tree().get_nodes_in_group("enemy_bolts"):
-			if is_instance_valid(bolt_n) and not bool(bolt_n.get("is_deflected")):
+		for bolt_n: Node in WeaponEntities.get_cached_hostile_bolts(tree):
+			if is_instance_valid(bolt_n) and not bool(bolt_n.get("is_boss_bolt")):
 				var b2d: Node2D = bolt_n as Node2D
-				if b2d.global_position.distance_to(next_pos) <= 24.0 and bolt_n.has_method("deflect"):
+				if b2d.global_position.distance_squared_to(next_pos) <= 576.0 and bolt_n.has_method("deflect"):
 					var parried: bool = bool(bolt_n.call("deflect", hook_dir, 3, aftershock_enabled, 1.2))
 					if parried and owner_player.has_method("notify_remote_parry"):
 						owner_player.call("notify_remote_parry", b2d.global_position)
 
-		for orb_n: Node in get_tree().get_nodes_in_group("kinetic_orb"):
+		for orb_n: Node in WeaponEntities.get_cached_orbs(tree):
 			if is_instance_valid(orb_n):
 				var orb2d: Node2D = orb_n as Node2D
-				if orb2d.global_position.distance_to(next_pos) <= 24.0 and orb_n.has_method("repulse_smash"):
+				if orb2d.global_position.distance_squared_to(next_pos) <= 576.0 and orb_n.has_method("repulse_smash"):
 					orb_n.call("repulse_smash", hook_dir, 2)
 					GameFeel.play_hook_latch()
 					GameFeel.spawn_burst(next_pos, Color(1.0, 0.88, 0.24, 1.0), 14, 1.0, "star")
@@ -400,13 +466,13 @@ class ChainGrappleHook extends Node2D:
 					_retracting = true
 					return
 
-		for en: Node in get_tree().get_nodes_in_group("enemies"):
+		for en: Node in WeaponEntities.get_cached_enemies(tree):
 			if is_instance_valid(en):
 				var en2d: Node2D = en as Node2D
-				if en2d.global_position.distance_to(next_pos) <= 26.0 and en.has_method("take_kinetic_hit"):
+				if en2d.global_position.distance_squared_to(next_pos) <= 676.0 and en.has_method("take_kinetic_hit"):
 					GameFeel.play_hook_latch()
 					var arch: int = int(en.get("archetype"))
-					var heavy_unit: bool = arch in [2, 6, 8, 10, 14, 16, 17, 18, 19, 20, 21]
+					var heavy_unit: bool = arch in [2, 6, 8, 10, 14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]
 					var impulse: Vector2 = (hook_dir * 320.0) if heavy_unit else (-hook_dir * 780.0)
 					var killed: bool = bool(en.call("take_kinetic_hit", base_damage, impulse, 3, true))
 					if owner_player.has_method("notify_weapon_hit"):
@@ -475,6 +541,7 @@ class NapalmPool extends Node2D:
 	var _flame_tex_0: ImageTexture = null
 	var _flame_tex_1: ImageTexture = null
 	var _orb_cooldowns: Dictionary = {}
+	var _redraw_cd: float = 0.0
 
 	func _ready() -> void:
 		z_index = -2
@@ -503,19 +570,22 @@ class NapalmPool extends Node2D:
 			fl.texture = _flame_tex_0 if ((f_phase + idx) % 2 == 0) else _flame_tex_1
 			fl.modulate.a = fade
 
+		var tree: SceneTree = get_tree()
 		if blue_flame and is_instance_valid(owner_player):
-			if owner_player.global_position.distance_to(global_position) <= pool_radius + 10.0 and owner_player.has_method("restore_mp"):
+			var mp_r: float = pool_radius + 10.0
+			if owner_player.global_position.distance_squared_to(global_position) <= mp_r * mp_r and owner_player.has_method("restore_mp"):
 				owner_player.call("restore_mp", 14.0 * delta)
 
 		for orb_id: Variant in _orb_cooldowns.keys():
 			_orb_cooldowns[orb_id] = float(_orb_cooldowns[orb_id]) - delta
 
-		for orb_n: Node in get_tree().get_nodes_in_group("kinetic_orb"):
+		var pool_r_sq: float = pool_radius * pool_radius
+		for orb_n: Node in WeaponEntities.get_cached_orbs(tree):
 			if is_instance_valid(orb_n):
 				var oid: int = orb_n.get_instance_id()
 				if float(_orb_cooldowns.get(oid, 0.0)) <= 0.0:
 					var orb2d: Node2D = orb_n as Node2D
-					if orb2d.global_position.distance_to(global_position) <= pool_radius and orb_n.has_method("repulse_smash"):
+					if orb2d.global_position.distance_squared_to(global_position) <= pool_r_sq and orb_n.has_method("repulse_smash"):
 						_orb_cooldowns[oid] = 0.75
 						var vel_v: Vector2 = orb_n.get("velocity")
 						var boost_dir: Vector2 = vel_v.normalized() if vel_v.length_squared() > 1.0 else Vector2.UP
@@ -527,10 +597,12 @@ class NapalmPool extends Node2D:
 		if _tick_timer <= 0.0:
 			_tick_timer = 0.28
 			var hit_any: bool = false
-			for en: Node in get_tree().get_nodes_in_group("enemies"):
+			var en_r: float = pool_radius + 12.0
+			var en_r_sq: float = en_r * en_r
+			for en: Node in WeaponEntities.get_cached_enemies(tree):
 				if is_instance_valid(en):
 					var en2d: Node2D = en as Node2D
-					if en2d.global_position.distance_to(global_position) <= pool_radius + 12.0 and en.has_method("take_kinetic_hit"):
+					if en2d.global_position.distance_squared_to(global_position) <= en_r_sq and en.has_method("take_kinetic_hit"):
 						hit_any = true
 						if blue_flame and en.has_method("apply_slow"):
 							en.call("apply_slow", 0.45)
@@ -540,7 +612,10 @@ class NapalmPool extends Node2D:
 							owner_player.call("notify_weapon_hit", en2d.global_position, tick_damage, killed)
 			if hit_any:
 				GameFeel.play_fire_sizzle()
-		queue_redraw()
+		_redraw_cd -= delta
+		if _redraw_cd <= 0.0:
+			_redraw_cd = 0.06
+			queue_redraw()
 
 	func _draw() -> void:
 		var fade: float = clampf((lifetime - _elapsed) / 0.75, 0.0, 1.0)
@@ -574,9 +649,7 @@ class MolotovBottle extends CharacterBody2D:
 		collision_layer = 0
 		collision_mask = 5
 		var sh: CollisionShape2D = CollisionShape2D.new()
-		var c: CircleShape2D = CircleShape2D.new()
-		c.radius = 8.0
-		sh.shape = c
+		sh.shape = WeaponEntities.get_shared_molotov_shape()
 		add_child(sh)
 
 		_sprite = Sprite2D.new()
@@ -587,7 +660,7 @@ class MolotovBottle extends CharacterBody2D:
 		if _exploded:
 			return
 		_sprite.rotation += 13.5 * delta
-		if fire_trail and is_instance_valid(effects_parent):
+		if fire_trail and is_instance_valid(effects_parent) and effects_parent.get_child_count() < 24:
 			_trail_drop_cd -= delta
 			if _trail_drop_cd <= 0.0:
 				_trail_drop_cd = 0.16
@@ -643,17 +716,20 @@ class MolotovBottle extends CharacterBody2D:
 		GameFeel.spawn_shockwave(global_position, final_radius, fx_col, 0.28, 4.5)
 		GameFeel.spawn_burst(global_position, fx_col, 22, 1.15, "chunk")
 
-		for bolt_n: Node in get_tree().get_nodes_in_group("enemy_bolts"):
-			if is_instance_valid(bolt_n) and not bool(bolt_n.get("is_deflected")):
+		var tree: SceneTree = get_tree()
+		var rad_sq: float = final_radius * final_radius
+		var en_rad_sq: float = (final_radius + 10.0) * (final_radius + 10.0)
+		for bolt_n: Node in WeaponEntities.get_cached_hostile_bolts(tree):
+			if is_instance_valid(bolt_n) and not bool(bolt_n.get("is_boss_bolt")):
 				var b2d: Node2D = bolt_n as Node2D
-				if b2d.global_position.distance_to(global_position) <= final_radius and bolt_n.has_method("deflect"):
+				if b2d.global_position.distance_squared_to(global_position) <= rad_sq and bolt_n.has_method("deflect"):
 					var out_d: Vector2 = (b2d.global_position - global_position).normalized()
 					bolt_n.call("deflect", out_d, 2, false, 0.8)
 
-		for en: Node in get_tree().get_nodes_in_group("enemies"):
+		for en: Node in WeaponEntities.get_cached_enemies(tree):
 			if is_instance_valid(en):
 				var en2d: Node2D = en as Node2D
-				if en2d.global_position.distance_to(global_position) <= final_radius + 10.0 and en.has_method("take_kinetic_hit"):
+				if en2d.global_position.distance_squared_to(global_position) <= en_rad_sq and en.has_method("take_kinetic_hit"):
 					var push: Vector2 = (en2d.global_position - global_position).normalized() * 340.0
 					var killed: bool = bool(en.call("take_kinetic_hit", final_dmg, push, 2 + _bank_bounces, true))
 					if is_instance_valid(owner_player) and owner_player.has_method("notify_weapon_hit"):
@@ -704,6 +780,7 @@ func spawn_bullet(
 ) -> void:
 	if parent_node == null:
 		return
+	_trim_player_projs(parent_node)
 	var b: RicochetBullet = RicochetBullet.new()
 	b.global_position = spawn_pos
 	b.owner_player = owner_p
@@ -735,6 +812,7 @@ func spawn_crescent_wave(
 ) -> void:
 	if parent_node == null:
 		return
+	_trim_player_projs(parent_node)
 	var w: CrescentWaveProj = CrescentWaveProj.new()
 	w.global_position = spawn_pos
 	w.owner_player = owner_p
@@ -764,6 +842,7 @@ func fire_laser(
 ) -> void:
 	if parent_node == null or not is_instance_valid(owner_p):
 		return
+	var tree: SceneTree = owner_p.get_tree()
 	var space: PhysicsDirectSpaceState2D = owner_p.get_world_2d().direct_space_state
 	var pts: PackedVector2Array = PackedVector2Array([start_pos])
 	var cur_origin: Vector2 = start_pos
@@ -790,10 +869,10 @@ func fire_laser(
 		GameFeel.spawn_burst(hit_pos, beam_tint, 8, 0.8, "star")
 		if flare_nodes:
 			GameFeel.spawn_shockwave(hit_pos, 76.0, Color(1.0, 0.52, 0.92, 0.95), 0.22, 3.5)
-			for en_f: Node in owner_p.get_tree().get_nodes_in_group("enemies"):
+			for en_f: Node in get_cached_enemies(tree):
 				if is_instance_valid(en_f) and en_f.has_method("take_kinetic_hit"):
 					var ef2d: Node2D = en_f as Node2D
-					if ef2d.global_position.distance_to(hit_pos) <= 76.0:
+					if ef2d.global_position.distance_squared_to(hit_pos) <= 5776.0:
 						var push_f: Vector2 = (ef2d.global_position - hit_pos).normalized() * 300.0
 						var killed_f: bool = bool(en_f.call("take_kinetic_hit", 24.0, push_f, 3, true))
 						if owner_p.has_method("notify_weapon_hit"):
@@ -810,32 +889,33 @@ func fire_laser(
 	GameFeel.play_laser_beam(actual_bounces)
 
 	var struck_counts: Dictionary = {}
+	var beam_hit_sq: float = (beam_half_w + 14.0) * (beam_half_w + 14.0)
 	for s_idx: int in range(pts.size() - 1):
 		var sa: Vector2 = pts[s_idx]
 		var sb: Vector2 = pts[s_idx + 1]
 		var seg_dir: Vector2 = (sb - sa).normalized()
 
-		for orb_n: Node in owner_p.get_tree().get_nodes_in_group("kinetic_orb"):
+		for orb_n: Node in get_cached_orbs(tree):
 			if is_instance_valid(orb_n):
 				var o2d: Node2D = orb_n as Node2D
 				var closest_o: Vector2 = Geometry2D.get_closest_point_to_segment(o2d.global_position, sa, sb)
-				if o2d.global_position.distance_to(closest_o) <= 26.0 and orb_n.has_method("repulse_smash"):
+				if o2d.global_position.distance_squared_to(closest_o) <= 676.0 and orb_n.has_method("repulse_smash"):
 					orb_n.call("repulse_smash", seg_dir, 1)
 
-		for bolt_n: Node in owner_p.get_tree().get_nodes_in_group("enemy_bolts"):
-			if is_instance_valid(bolt_n) and not bool(bolt_n.get("is_deflected")):
+		for bolt_n: Node in get_cached_hostile_bolts(tree):
+			if is_instance_valid(bolt_n) and not bool(bolt_n.get("is_boss_bolt")):
 				var b2d: Node2D = bolt_n as Node2D
 				var closest_b: Vector2 = Geometry2D.get_closest_point_to_segment(b2d.global_position, sa, sb)
-				if b2d.global_position.distance_to(closest_b) <= 24.0 and bolt_n.has_method("deflect"):
+				if b2d.global_position.distance_squared_to(closest_b) <= 576.0 and bolt_n.has_method("deflect"):
 					var parried: bool = bool(bolt_n.call("deflect", seg_dir, 3, aftershock, 1.4))
 					if parried and owner_p.has_method("notify_remote_parry"):
 						owner_p.call("notify_remote_parry", b2d.global_position)
 
-		for en: Node in owner_p.get_tree().get_nodes_in_group("enemies"):
+		for en: Node in get_cached_enemies(tree):
 			if is_instance_valid(en) and en.has_method("take_kinetic_hit"):
 				var en2d: Node2D = en as Node2D
 				var closest_e: Vector2 = Geometry2D.get_closest_point_to_segment(en2d.global_position, sa, sb)
-				if en2d.global_position.distance_to(closest_e) <= beam_half_w + 14.0:
+				if en2d.global_position.distance_squared_to(closest_e) <= beam_hit_sq:
 					var eid: int = en.get_instance_id()
 					var prev_hits: int = int(struck_counts.get(eid, 0))
 					if prev_hits < 2:
@@ -861,12 +941,12 @@ func fire_laser(
 
 func _arc_tesla_lightning(parent_node: Node2D, owner_p: Node2D, source_en: Node2D) -> void:
 	var zapped: int = 0
-	for other: Node in owner_p.get_tree().get_nodes_in_group("enemies"):
+	for other: Node in get_cached_enemies(owner_p.get_tree()):
 		if zapped >= 2:
 			break
 		if other != source_en and is_instance_valid(other) and other.has_method("take_kinetic_hit"):
 			var o2d: Node2D = other as Node2D
-			if o2d.global_position.distance_to(source_en.global_position) <= 170.0:
+			if o2d.global_position.distance_squared_to(source_en.global_position) <= 28900.0:
 				zapped += 1
 				var push: Vector2 = (o2d.global_position - source_en.global_position).normalized() * 240.0
 				var killed: bool = bool(other.call("take_kinetic_hit", 18.0, push, 2, true))
@@ -892,6 +972,7 @@ func launch_hook(
 ) -> Node2D:
 	if parent_node == null:
 		return null
+	_trim_player_projs(parent_node)
 	var hk: ChainGrappleHook = ChainGrappleHook.new()
 	hk.global_position = start_pos
 	hk.owner_player = owner_p
@@ -923,6 +1004,7 @@ func throw_molotov(
 ) -> void:
 	if proj_parent == null:
 		return
+	_trim_player_projs(proj_parent)
 	var to_target: Vector2 = target_pos - start_pos
 	var dist: float = to_target.length()
 	var dir: Vector2 = to_target.normalized() if dist > 1.0 else Vector2.RIGHT

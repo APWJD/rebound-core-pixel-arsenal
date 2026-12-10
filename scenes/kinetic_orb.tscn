@@ -23,6 +23,6 @@ position = Vector2(0, 13)
 
 [node name="OrbSprite" type="Sprite2D" parent="."]
 
-[node name="SparkParticles" type="GPUParticles2D" parent="."]
+[node name="SparkParticles" type="CPUParticles2D" parent="."]
 amount = 18
 lifetime = 0.28

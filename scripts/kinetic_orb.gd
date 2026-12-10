@@ -4,9 +4,10 @@ signal bounce_tier_changed(tier: int, speed: float)
 signal enemy_struck(world_pos: Vector2, damage_dealt: float, tier: int, killed: bool)
 
 const ORB_RADIUS: float = 12.0
-const MAX_TRAIL_POINTS: int = 20
+const MAX_TRAIL_POINTS: int = 12
+const PELLET_HURT: float = 5.0
 const TIER_SPEEDS: Array[float] = [470.0, 620.0, 790.0, 970.0, 1170.0, 1360.0, 1540.0, 1680.0]
-const TIER_DAMAGES: Array[float] = [24.0, 38.0, 56.0, 80.0, 114.0, 148.0, 185.0, 235.0]
+const TIER_DAMAGES: Array[float] = [5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0]
 const TIER_COLORS: Array[Color] = [
 	Color(0.18, 0.90, 1.0, 1.0),
 	Color(0.24, 1.0, 0.62, 1.0),
@@ -22,7 +23,7 @@ const TIER_COLORS: Array[Color] = [
 @onready var trail_line: Line2D = $TrailLine
 @onready var shadow_sprite: Sprite2D = $ShadowSprite
 @onready var orb_sprite: Sprite2D = $OrbSprite
-@onready var spark_particles: GPUParticles2D = $SparkParticles
+@onready var spark_particles: CPUParticles2D = $SparkParticles
 
 var bounce_tier: int = 1
 var max_tier_cap: int = 5
@@ -39,19 +40,28 @@ var _wall_chain_cooldown: float = 0.0
 var _repulse_lockout: float = 0.0
 var _player_hit_grace: float = 0.85
 var _player_hit_cooldown: float = 0.0
+var _hijacked_timer: float = 0.0
+var _enemy_hit_cds: Dictionary = {}
 var _orbital_angle: float = 0.0
 var _is_being_recalled: bool = false
+var _recall_safe_grace: float = 0.0
 var _squash_tween: Tween = null
+var _last_trail_pos: Vector2 = Vector2(99999.0, 99999.0)
+
+static var _shared_orb_shape: CircleShape2D = null
+static var _shared_trail_curve: Curve = null
+static var _shared_add_mat: CanvasItemMaterial = null
 
 func _ready() -> void:
 	add_to_group("kinetic_orb")
 	collision_layer = 8
 	collision_mask = 7
 
+	if _shared_orb_shape == null:
+		_shared_orb_shape = CircleShape2D.new()
+		_shared_orb_shape.radius = ORB_RADIUS
 	if collision_shape.shape == null:
-		var circle: CircleShape2D = CircleShape2D.new()
-		circle.radius = ORB_RADIUS
-		collision_shape.shape = circle
+		collision_shape.shape = _shared_orb_shape
 
 	shadow_sprite.texture = PixelArt.get_shadow_tex(14)
 	shadow_sprite.position = Vector2(0.0, 13.0)
@@ -64,49 +74,53 @@ func _setup_visuals() -> void:
 	trail_line.top_level = true
 	trail_line.global_position = Vector2.ZERO
 	trail_line.width = 12.0
-	var curve: Curve = Curve.new()
-	curve.add_point(Vector2(0.0, 0.0))
-	curve.add_point(Vector2(1.0, 1.0))
-	trail_line.width_curve = curve
-	var add_mat: CanvasItemMaterial = CanvasItemMaterial.new()
-	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	trail_line.material = add_mat
+	if _shared_trail_curve == null:
+		_shared_trail_curve = Curve.new()
+		_shared_trail_curve.add_point(Vector2(0.0, 0.0))
+		_shared_trail_curve.add_point(Vector2(1.0, 1.0))
+	if _shared_add_mat == null:
+		_shared_add_mat = CanvasItemMaterial.new()
+		_shared_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	trail_line.width_curve = _shared_trail_curve
+	trail_line.material = _shared_add_mat
 
-	spark_particles.material = add_mat
+	spark_particles.material = _shared_add_mat
 	spark_particles.texture = PixelArt.get_particle_tex("chunk")
-	spark_particles.amount = 18
-	spark_particles.lifetime = 0.28
+	spark_particles.amount = 6 if is_sub_orb else 10
+	spark_particles.lifetime = 0.25
 	spark_particles.emitting = true
-	var pmat: ParticleProcessMaterial = ParticleProcessMaterial.new()
-	pmat.particle_flag_disable_z = true
-	pmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	pmat.emission_sphere_radius = ORB_RADIUS * 0.65
-	pmat.spread = 180.0
-	pmat.initial_velocity_min = 30.0
-	pmat.initial_velocity_max = 85.0
-	pmat.gravity = Vector3.ZERO
-	pmat.damping_min = 90.0
-	pmat.damping_max = 150.0
-	pmat.scale_min = 0.55
-	pmat.scale_max = 1.0
-	spark_particles.process_material = pmat
+	spark_particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+	spark_particles.emission_sphere_radius = ORB_RADIUS * 0.65
+	spark_particles.spread = 180.0
+	spark_particles.gravity = Vector2.ZERO
+	spark_particles.initial_velocity_min = 30.0
+	spark_particles.initial_velocity_max = 85.0
+	spark_particles.damping_min = 90.0
+	spark_particles.damping_max = 150.0
+	spark_particles.scale_amount_min = 0.55
+	spark_particles.scale_amount_max = 1.0
 
 func configure_sub_orb(spawn_pos: Vector2, launch_dir: Vector2, duration_sec: float = -1.0) -> void:
 	is_sub_orb = true
 	temp_lifetime = duration_sec
 	scale = Vector2(0.84, 0.84)
+	if spark_particles != null:
+		spark_particles.amount = 6
 	reset_orb(spawn_pos, launch_dir)
 	if duration_sec > 0.0:
 		_set_tier(mini(4, max_tier_cap))
 
 func reset_orb(spawn_pos: Vector2, launch_dir: Vector2) -> void:
 	global_position = spawn_pos
+	_last_trail_pos = spawn_pos.round()
 	if trail_line != null:
 		trail_line.clear_points()
 	_set_tier(1)
 	_tier_decay_timer = 4.2
 	_player_hit_grace = 0.85
 	_player_hit_cooldown = 0.0
+	_hijacked_timer = 0.0
+	_enemy_hit_cds.clear()
 	var dir: Vector2 = launch_dir.normalized() if launch_dir.length_squared() > 0.001 else Vector2.UP
 	velocity = dir * TIER_SPEEDS[0]
 
@@ -114,6 +128,7 @@ func get_tier_color() -> Color:
 	return TIER_COLORS[clampi(bounce_tier - 1, 0, TIER_COLORS.size() - 1)]
 
 func force_max_overcharge() -> void:
+	_hijacked_timer = 0.0
 	_set_tier(max_tier_cap)
 	_tier_decay_timer = 6.0
 	_player_hit_grace = maxf(_player_hit_grace, 0.40)
@@ -123,6 +138,7 @@ func force_max_overcharge() -> void:
 
 func boss_hijack_toward(target_pos: Vector2) -> void:
 	_is_being_recalled = false
+	_hijacked_timer = 4.2
 	_set_tier(bounce_tier + 2)
 	_tier_decay_timer = 5.5
 	_player_hit_grace = 0.16
@@ -154,14 +170,13 @@ func _apply_tier_visuals() -> void:
 		trail_line.default_color = Color(col.r, col.g, col.b, 0.68)
 		trail_line.width = (10.0 + float(bounce_tier) * 2.2) * (0.8 if is_sub_orb else 1.0)
 	if spark_particles != null:
-		var pmat: ParticleProcessMaterial = spark_particles.process_material as ParticleProcessMaterial
-		if pmat != null:
-			pmat.color = col
+		spark_particles.color = col
 
 func repulse_smash(aim_dir: Vector2, bonus_tiers: int = 1) -> void:
 	if _repulse_lockout > 0.0:
 		return
 	_repulse_lockout = 0.11
+	_hijacked_timer = 0.0
 	_player_hit_grace = maxf(_player_hit_grace, 0.34)
 	_is_being_recalled = false
 	_set_tier(bounce_tier + bonus_tiers)
@@ -188,6 +203,8 @@ func repulse_smash(aim_dir: Vector2, bonus_tiers: int = 1) -> void:
 
 func pull_toward(anchor_pos: Vector2, delta: float) -> void:
 	_is_being_recalled = true
+	_recall_safe_grace = 0.24
+	_hijacked_timer = 0.0
 	var to_anchor: Vector2 = anchor_pos - global_position
 	var dist: float = to_anchor.length()
 	if dist < 20.0:
@@ -211,8 +228,17 @@ func _physics_process(delta: float) -> void:
 	_repulse_lockout = maxf(0.0, _repulse_lockout - delta)
 	_player_hit_grace = maxf(0.0, _player_hit_grace - delta)
 	_player_hit_cooldown = maxf(0.0, _player_hit_cooldown - delta)
+	_recall_safe_grace = maxf(0.0, _recall_safe_grace - delta)
+	_hijacked_timer = maxf(0.0, _hijacked_timer - delta)
+	for eid: Variant in _enemy_hit_cds.keys():
+		var next_cd: float = float(_enemy_hit_cds[eid]) - delta
+		if next_cd <= 0.0:
+			_enemy_hit_cds.erase(eid)
+		else:
+			_enemy_hit_cds[eid] = next_cd
 
-	if not _is_being_recalled:
+	var recalled_this_frame: bool = _is_being_recalled
+	if not recalled_this_frame:
 		_tier_decay_timer -= delta
 		if _tier_decay_timer <= 0.0 and bounce_tier > 1:
 			_set_tier(bounce_tier - 1)
@@ -229,7 +255,7 @@ func _physics_process(delta: float) -> void:
 	_is_being_recalled = false
 
 	var remaining: Vector2 = velocity * delta
-	var sub_steps: int = 3
+	var sub_steps: int = 3 if bounce_tier >= 5 else 2
 	while remaining.length_squared() > 0.0001 and sub_steps > 0:
 		sub_steps -= 1
 		var collision: KinematicCollision2D = move_and_collide(remaining)
@@ -273,13 +299,23 @@ func _handle_collision(collider: Object, hit_pos: Vector2, normal: Vector2) -> v
 		var away_from_player: Vector2 = normal.normalized()
 		if p2d != null and (global_position - p2d.global_position).length_squared() > 1.0:
 			away_from_player = (global_position - p2d.global_position).normalized()
+		var player_recalling: bool = _recall_safe_grace > 0.0
+		if collider.has_method("is_recalling_orb_safe") and bool(collider.call("is_recalling_orb_safe")):
+			player_recalling = true
+		if player_recalling:
+			_hijacked_timer = 0.0
+			global_position += away_from_player * 4.0
+			velocity = away_from_player * (TIER_SPEEDS[bounce_tier - 1] * 0.55)
+			return
 		var knock_to_player: Vector2 = -away_from_player
 		global_position += away_from_player * 5.0
 		velocity = away_from_player * TIER_SPEEDS[bounce_tier - 1]
 		if _player_hit_grace <= 0.0 and _player_hit_cooldown <= 0.0:
 			_player_hit_cooldown = 0.48
+			var p_dmg: float = player_pellet_damage
+			_hijacked_timer = 0.0
 			if collider.has_method("take_orb_pellet_hit"):
-				collider.call("take_orb_pellet_hit", player_pellet_damage, knock_to_player, bounce_tier)
+				collider.call("take_orb_pellet_hit", p_dmg, knock_to_player, bounce_tier)
 			GameFeel.play_orb_pellet_player()
 			GameFeel.spawn_burst(hit_pos, Color(1.0, 0.56, 0.18, 1.0), 14, 1.05, "star")
 			GameFeel.spawn_shockwave(hit_pos, 46.0, Color(1.0, 0.52, 0.22, 0.92), 0.22, 4.0)
@@ -298,23 +334,8 @@ func _handle_collision(collider: Object, hit_pos: Vector2, normal: Vector2) -> v
 			bounce_tier_changed.emit(bounce_tier, velocity.length())
 		return
 
-	if collider != null and collider.has_method("take_kinetic_hit"):
-		var dmg: float = TIER_DAMAGES[bounce_tier - 1] * (0.78 if is_sub_orb else 1.0)
-		var knock_dir: Vector2 = (-normal).normalized()
-		var knockback: Vector2 = knock_dir * (360.0 + float(bounce_tier) * 90.0)
-		var killed: bool = bool(collider.call("take_kinetic_hit", dmg, knockback, bounce_tier, false))
-		_set_tier(bounce_tier + 1)
-		_tier_decay_timer = 4.8
-		velocity = velocity.normalized() * TIER_SPEEDS[bounce_tier - 1]
-
-		var col: Color = get_tier_color()
-		GameFeel.play_enemy_hit(bounce_tier, killed)
-		GameFeel.hit_stop(0.026 + float(bounce_tier) * 0.008, 0.05)
-		GameFeel.add_shake(0.16 + float(bounce_tier) * 0.05, 0.014, Color(col.r, col.g, col.b, 0.18))
-		GameFeel.spawn_burst(hit_pos, col, 14 + bounce_tier * 3, 1.1, "chunk")
-		enemy_struck.emit(hit_pos, dmg, bounce_tier, killed)
-		if not is_sub_orb:
-			bounce_tier_changed.emit(bounce_tier, velocity.length())
+	if collider != null and collider.is_in_group("enemies"):
+		_strike_enemy_with_pellet(collider as Node2D, hit_pos, normal)
 		return
 
 	if _wall_chain_cooldown <= 0.0:
@@ -325,9 +346,61 @@ func _handle_collision(collider: Object, hit_pos: Vector2, normal: Vector2) -> v
 		if not is_sub_orb:
 			bounce_tier_changed.emit(bounce_tier, velocity.length())
 	GameFeel.play_bounce(bounce_tier, false)
-	GameFeel.add_shake(0.06 + float(bounce_tier) * 0.018)
-	GameFeel.spawn_burst(hit_pos, get_tier_color(), 8 + bounce_tier * 2, 0.85, "chunk")
-	GameFeel.spawn_shockwave(hit_pos, 24.0 + float(bounce_tier) * 5.0, get_tier_color(), 0.17, 3.0)
+	GameFeel.spawn_burst(hit_pos, get_tier_color(), 6 + bounce_tier, 0.85, "chunk")
+	if not is_sub_orb or bounce_tier >= 4:
+		GameFeel.spawn_shockwave(hit_pos, 24.0 + float(bounce_tier) * 5.0, get_tier_color(), 0.16, 3.0)
+
+func notify_enemy_body_contact(enemy_node: Node2D) -> void:
+	if enemy_node == null or not is_instance_valid(enemy_node):
+		return
+	var away: Vector2 = global_position - enemy_node.global_position
+	var n_dir: Vector2 = away.normalized() if away.length_squared() > 0.01 else Vector2.UP
+	var contact_pt: Vector2 = global_position - n_dir * ORB_RADIUS
+	velocity = n_dir * TIER_SPEEDS[bounce_tier - 1]
+	_strike_enemy_with_pellet(enemy_node, contact_pt, n_dir)
+
+func _strike_enemy_with_pellet(enemy_node: Node2D, hit_pos: Vector2, normal: Vector2) -> void:
+	if enemy_node == null or not is_instance_valid(enemy_node):
+		return
+	var away_from_enemy: Vector2 = normal.normalized()
+	if (global_position - enemy_node.global_position).length_squared() > 1.0:
+		away_from_enemy = (global_position - enemy_node.global_position).normalized()
+	global_position += away_from_enemy * 5.0
+
+	var eid: int = enemy_node.get_instance_id()
+	if float(_enemy_hit_cds.get(eid, 0.0)) > 0.0:
+		return
+	_enemy_hit_cds[eid] = 0.14
+
+	var knock_to_enemy: Vector2 = -away_from_enemy
+	var pellet_hurt: float = player_pellet_damage
+	var dealt_dmg: float = pellet_hurt
+	var killed: bool = false
+	if enemy_node.has_method("take_orb_pellet_hit"):
+		var res: Dictionary = enemy_node.call("take_orb_pellet_hit", pellet_hurt, 0.0, knock_to_enemy, bounce_tier)
+		dealt_dmg = float(res.get("damage", dealt_dmg))
+		killed = bool(res.get("killed", false))
+	elif enemy_node.has_method("take_kinetic_hit"):
+		var knockback: Vector2 = knock_to_enemy * (540.0 + float(bounce_tier) * 55.0)
+		killed = bool(enemy_node.call("take_kinetic_hit", dealt_dmg, knockback, bounce_tier, true))
+
+	_set_tier(bounce_tier + 1)
+	_tier_decay_timer = 4.8
+	velocity = away_from_enemy * TIER_SPEEDS[bounce_tier - 1]
+
+	var col: Color = get_tier_color()
+	GameFeel.play_orb_pellet_player()
+	GameFeel.play_enemy_hit(bounce_tier, killed)
+	if not is_sub_orb and (killed or bounce_tier >= 5):
+		GameFeel.hit_stop(0.022, 0.20)
+	if not is_sub_orb:
+		GameFeel.add_shake(0.08 + float(bounce_tier) * 0.015, 0.006, Color(1.0, 0.54, 0.18, 0.12))
+	GameFeel.spawn_burst(hit_pos, col, 10 + bounce_tier, 1.05, "star")
+	if not is_sub_orb or killed:
+		GameFeel.spawn_shockwave(hit_pos, 46.0, Color(1.0, 0.52, 0.22, 0.92), 0.20, 4.0)
+	enemy_struck.emit(hit_pos, dealt_dmg, bounce_tier, killed)
+	if not is_sub_orb:
+		bounce_tier_changed.emit(bounce_tier, velocity.length())
 
 func _trigger_squash() -> void:
 	if _squash_tween != null and _squash_tween.is_valid():
@@ -354,13 +427,19 @@ func _process(delta: float) -> void:
 	if _frames.size() >= 2:
 		orb_sprite.texture = _frames[int(_anim_clock) % _frames.size()]
 
-	trail_line.add_point(global_position.round())
-	while trail_line.get_point_count() > MAX_TRAIL_POINTS:
-		trail_line.remove_point(0)
+	var cur_pos: Vector2 = global_position.round()
+	if cur_pos.distance_squared_to(_last_trail_pos) >= 25.0 or trail_line.get_point_count() == 0:
+		_last_trail_pos = cur_pos
+		trail_line.add_point(cur_pos)
+		var max_pts: int = 8 if is_sub_orb else MAX_TRAIL_POINTS
+		while trail_line.get_point_count() > max_pts:
+			trail_line.remove_point(0)
 	queue_redraw()
 
 func _draw() -> void:
 	var col: Color = get_tier_color()
+	if _hijacked_timer > 0.0:
+		draw_arc(Vector2.ZERO, ORB_RADIUS + 7.0 + sin(_anim_clock * 2.5) * 2.0, 0.0, TAU, 16, Color(1.0, 0.18, 0.52, 0.90), 3.0, false)
 	draw_arc(Vector2.ZERO, ORB_RADIUS + 4.0, _orbital_angle, _orbital_angle + PI * 1.15, 12, Color(col.r, col.g, col.b, 0.65), 2.0, false)
 	if bounce_tier >= 4:
 		draw_arc(Vector2.ZERO, ORB_RADIUS + 8.0, -_orbital_angle * 1.4, -_orbital_angle * 1.4 + PI, 12, Color(1.0, 1.0, 1.0, 0.55), 2.0, false)

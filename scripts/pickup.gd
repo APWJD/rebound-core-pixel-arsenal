@@ -99,10 +99,11 @@ func _collect(player_node: Node2D) -> void:
 
 	match pickup_kind:
 		Kind.HEART:
-			if player_node.has_method("heal_direct"):
+			if player_node.has_method("bank_repair_pickup"):
+				player_node.call("bank_repair_pickup", 8.0)
+			elif player_node.has_method("heal_direct"):
 				player_node.call("heal_direct", 6.0)
-			GameFeel.spawn_burst(global_position, Color(1.0, 0.32, 0.50, 1.0), 12, 0.85, "plus")
-			GameFeel.spawn_floating_text(global_position, "+6 HP", Color(0.38, 1.0, 0.66, 1.0), 15)
+			GameFeel.spawn_burst(global_position, Color(0.35, 1.0, 0.68, 1.0), 12, 0.85, "plus")
 		Kind.BATTERY:
 			if player_node.has_method("add_overcharge"):
 				player_node.call("add_overcharge", 32.0)

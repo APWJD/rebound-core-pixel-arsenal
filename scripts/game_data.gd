@@ -152,7 +152,7 @@ const UPGRADE_CATALOG: Array[Dictionary] = [
 		"max_stacks": 1,
 		"badge": "SUSTAIN",
 		"title": "VAMPIRIC RALLY",
-		"desc": "100% Rally shield conversion, slower decay, +2 HP & +8 MP per Parry!",
+		"desc": "100% Rally Reserve banked, slower decay, +3 Reserve/+8 MP on Parry & stronger [R] Supplement (-33% MP)!",
 		"accent": Color(1.0, 0.34, 0.54, 1.0)
 	},
 	{
@@ -179,7 +179,7 @@ const UPGRADE_CATALOG: Array[Dictionary] = [
 		"max_stacks": 1,
 		"badge": "OVERLIMIT",
 		"title": "HYPERNOVA CAPACITOR",
-		"desc": "Unlocks 6x & 7x HYPERNOVA Bounce Tiers (up to 185 Orb damage)!",
+		"desc": "Unlocks 6x & 7x HYPERNOVA Bounce Tiers (extreme velocity, Wall Slam knockback & +MP/Reserve)!",
 		"accent": Color(0.84, 0.44, 1.0, 1.0)
 	},
 	{
@@ -197,7 +197,7 @@ const UPGRADE_CATALOG: Array[Dictionary] = [
 		"max_stacks": 2,
 		"badge": "HULL [STACKABLE]",
 		"title": "REINFORCED PLATING",
-		"desc": "+7 Max Core HP, instant +7 HP repair, and +14% movement speed!",
+		"desc": "+7 Max Core HP (+7 Reserve banked for [R] Supplement), and +14% movement speed!",
 		"accent": Color(0.62, 0.96, 0.44, 1.0)
 	},
 	# --- HERO-EXCLUSIVE SPECIAL UPGRADES (3 PER CHARACTER) ---
@@ -356,7 +356,7 @@ const UPGRADE_CATALOG: Array[Dictionary] = [
 		"max_stacks": 1,
 		"badge": "✦ INFINITE MYTHIC ✦",
 		"title": "CHRONO PARRY ENGINE",
-		"desc": "RARE INFINITE AUGMENT: Parries freeze-slow all foes 1.6s, fire 4 counter-waves & +3 HP / +28 MP!",
+		"desc": "RARE INFINITE AUGMENT: Parries freeze-slow all foes 1.6s, fire 4 counter-waves & +4 Reserve / +28 MP!",
 		"accent": Color(0.38, 0.98, 1.0, 1.0)
 	},
 	{
@@ -367,7 +367,7 @@ const UPGRADE_CATALOG: Array[Dictionary] = [
 		"max_stacks": 1,
 		"badge": "✦ INFINITE MYTHIC ✦",
 		"title": "CELESTIAL ORB AEGIS",
-		"desc": "RARE INFINITE AUGMENT: 100% Immune to Pellet Ball hurt! Ball hits heal +2 HP, +22 MP & MAX-charge Ball!",
+		"desc": "RARE INFINITE AUGMENT: 100% Immune to Pellet Ball hurt! Ball hits bank +3 Reserve, +22 MP & MAX-charge Ball!",
 		"accent": Color(0.44, 1.0, 0.78, 1.0)
 	},
 	{
@@ -378,7 +378,7 @@ const UPGRADE_CATALOG: Array[Dictionary] = [
 		"max_stacks": 1,
 		"badge": "✦ INFINITE MYTHIC ✦",
 		"title": "ABYSSAL SOUL HARVESTER",
-		"desc": "RARE INFINITE AUGMENT: Kills permanently grant +1 Max HP & +2.5% Weapon Dmg (up to +50 HP)!",
+		"desc": "RARE INFINITE AUGMENT: Kills permanently grant +1 Max HP (+1 Reserve) & +2.5% Weapon Dmg (up to +50 HP)!",
 		"accent": Color(1.0, 0.34, 0.68, 1.0)
 	},
 	{
@@ -389,7 +389,7 @@ const UPGRADE_CATALOG: Array[Dictionary] = [
 		"max_stacks": 1,
 		"badge": "✦ INFINITE MYTHIC ✦",
 		"title": "TRINITY COSMIC CORES",
-		"desc": "RARE INFINITE AUGMENT: Deploys 2 permanent Magnetic Sub-Orbs & unlocks 8x COSMIC TIER (235 Dmg)!",
+		"desc": "RARE INFINITE AUGMENT: Deploys 2 permanent Magnetic Sub-Orbs & unlocks 8x COSMIC TIER (Max Knockback)!",
 		"accent": Color(0.88, 0.50, 1.0, 1.0)
 	},
 	{
@@ -400,7 +400,7 @@ const UPGRADE_CATALOG: Array[Dictionary] = [
 		"max_stacks": 1,
 		"badge": "✦ INFINITE MYTHIC ✦",
 		"title": "PHOENIX REBOUND CORE",
-		"desc": "RARE INFINITE AUGMENT: +10 Max HP, +55 Max MP & Cheat Death once per Boss Cycle with a free Nova!",
+		"desc": "RARE INFINITE AUGMENT: +10 Max HP (+10 Reserve), +55 Max MP & Cheat Death once per Boss Cycle!",
 		"accent": Color(1.0, 0.56, 0.18, 1.0)
 	}
 ]
@@ -409,7 +409,7 @@ const INFINITE_RIFT_LAYOUT: Dictionary = {
 	"id": "singularity_rift",
 	"index": 6,
 	"title": "∞ // SINGULARITY RIFT",
-	"subtitle": "Endless Abyss • Escalating Foes & Ball Hurt • Mythic Augments",
+	"subtitle": "Endless Abyss • Escalating Foes • -5 HP Ball Hurt • Mythic Augments",
 	"enemies_desc": "All Hostiles, CHRONO REAPER & ARCHON ECLIPSE",
 	"accent": Color(1.0, 0.38, 0.78, 1.0),
 	"bg_color": Color(0.05, 0.02, 0.07, 1.0),
@@ -437,8 +437,8 @@ const LEVELS: Array[Dictionary] = [
 		"id": "neon_lab",
 		"index": 0,
 		"title": "01 // NEON LAB",
-		"subtitle": "Pinball bumpers & clean sightlines • 4 Waves",
-		"enemies_desc": "Drones, Rushers, Bastions & Splitters",
+		"subtitle": "Pinball bumpers & CYBER SENTINEL BOSS • 4 Waves",
+		"enemies_desc": "Drones, Rushers, Bastions & CYBER SENTINEL",
 		"accent": Color(0.22, 0.92, 1.0, 1.0),
 		"bg_color": Color(0.03, 0.03, 0.07, 1.0),
 		"bumpers": [
@@ -453,7 +453,7 @@ const LEVELS: Array[Dictionary] = [
 			[0, 0, 0, 1],
 			[0, 0, 1, 1, 3],
 			[0, 1, 2, 3, 4],
-			[2, 2, 3, 4, 4, 1]
+			[22, 1, 3]
 		]
 	},
 	{
@@ -615,6 +615,205 @@ const LEVELS: Array[Dictionary] = [
 			[16, 12, 15],
 			[17, 13, 15]
 		]
+	},
+	{
+		"id": "venom_biolab",
+		"index": 7,
+		"title": "07 // VENOM BIO-LAB",
+		"subtitle": "Acid bio-vats, mutating broods & PLAGUE HYDRA • 5 Waves",
+		"enemies_desc": "Splitters, Mites, Cinder Bombers & PLAGUE HYDRA",
+		"accent": Color(0.56, 1.0, 0.22, 1.0),
+		"bg_color": Color(0.03, 0.06, 0.02, 1.0),
+		"bumpers": [
+			Vector2(-245.0, -140.0),
+			Vector2(245.0, -140.0),
+			Vector2(-245.0, 140.0),
+			Vector2(245.0, 140.0)
+		],
+		"pillars": [
+			Vector2(0.0, -145.0),
+			Vector2(0.0, 145.0)
+		],
+		"hazards": [
+			{"pos": Vector2(-345.0, 0.0), "radius": 66.0, "kind": "acid"},
+			{"pos": Vector2(345.0, 0.0), "radius": 66.0, "kind": "acid"}
+		],
+		"waves": [
+			[3, 3, 5, 5, 1],
+			[3, 3, 7, 4, 5],
+			[3, 7, 7, 8, 2, 5],
+			[3, 3, 7, 13, 14, 5],
+			[24, 3, 3]
+		]
+	},
+	{
+		"id": "chrono_clockwork",
+		"index": 8,
+		"title": "08 // CHRONO CLOCKWORK",
+		"subtitle": "Time-rift gears, haste wells & CHRONO REAPER • 5 Waves",
+		"enemies_desc": "Void Stalkers, Sawblades, Mana Leeches & CHRONO REAPER",
+		"accent": Color(1.0, 0.28, 0.56, 1.0),
+		"bg_color": Color(0.07, 0.02, 0.04, 1.0),
+		"bumpers": [
+			Vector2(0.0, -160.0),
+			Vector2(0.0, 160.0),
+			Vector2(-360.0, 0.0),
+			Vector2(360.0, 0.0),
+			Vector2(0.0, 0.0)
+		],
+		"pillars": [
+			Vector2(-220.0, -135.0),
+			Vector2(220.0, -135.0),
+			Vector2(-220.0, 135.0),
+			Vector2(220.0, 135.0)
+		],
+		"hazards": [
+			{"pos": Vector2(-210.0, 0.0), "radius": 62.0, "kind": "chrono"},
+			{"pos": Vector2(210.0, 0.0), "radius": 62.0, "kind": "chrono"}
+		],
+		"waves": [
+			[8, 8, 11, 1],
+			[11, 11, 8, 13, 4],
+			[8, 8, 11, 13, 10, 2],
+			[11, 11, 8, 13, 14, 15],
+			[20, 11, 8]
+		]
+	},
+	{
+		"id": "solar_citadel",
+		"index": 9,
+		"title": "09 // SOLAR CITADEL",
+		"subtitle": "Heliostat mirrors, sun-cores & HELIOS PHOENIX • 5 Waves",
+		"enemies_desc": "Prism Turrets, Cinder Bombers, Mirror Knights & HELIOS PHOENIX",
+		"accent": Color(1.0, 0.68, 0.18, 1.0),
+		"bg_color": Color(0.08, 0.04, 0.01, 1.0),
+		"bumpers": [
+			Vector2(-270.0, -145.0),
+			Vector2(270.0, -145.0),
+			Vector2(-270.0, 145.0),
+			Vector2(270.0, 145.0),
+			Vector2(-430.0, 0.0),
+			Vector2(430.0, 0.0)
+		],
+		"pillars": [
+			Vector2(-150.0, 0.0),
+			Vector2(150.0, 0.0)
+		],
+		"hazards": [
+			{"pos": Vector2(-335.0, -165.0), "radius": 54.0, "kind": "lava"},
+			{"pos": Vector2(335.0, 165.0), "radius": 54.0, "kind": "lava"},
+			{"pos": Vector2(0.0, -175.0), "radius": 56.0, "kind": "tesla"}
+		],
+		"waves": [
+			[7, 10, 10, 1],
+			[7, 7, 10, 14, 4],
+			[10, 10, 7, 14, 12, 8],
+			[14, 14, 10, 7, 12, 15],
+			[25, 7, 10]
+		]
+	},
+	{
+		"id": "mirror_labyrinth",
+		"index": 10,
+		"title": "10 // MIRROR LABYRINTH",
+		"subtitle": "Crystal ricochet hall, cryo lanes & ARCHON ECLIPSE • 6 Waves",
+		"enemies_desc": "Mirror Knights, Frost Liches, Grav Weavers & ARCHON ECLIPSE",
+		"accent": Color(0.76, 0.62, 1.0, 1.0),
+		"bg_color": Color(0.04, 0.03, 0.09, 1.0),
+		"bumpers": [
+			Vector2(-205.0, -140.0),
+			Vector2(205.0, -140.0),
+			Vector2(-205.0, 140.0),
+			Vector2(205.0, 140.0),
+			Vector2(-425.0, 0.0),
+			Vector2(425.0, 0.0)
+		],
+		"pillars": [
+			Vector2(-355.0, -135.0),
+			Vector2(355.0, -135.0),
+			Vector2(-355.0, 135.0),
+			Vector2(355.0, 135.0)
+		],
+		"hazards": [
+			{"pos": Vector2(-245.0, 0.0), "radius": 68.0, "kind": "ice"},
+			{"pos": Vector2(245.0, 0.0), "radius": 68.0, "kind": "ice"},
+			{"pos": Vector2(0.0, -175.0), "radius": 54.0, "kind": "void"}
+		],
+		"waves": [
+			[9, 10, 14, 4],
+			[9, 10, 14, 15, 3],
+			[10, 10, 14, 14, 9, 13],
+			[14, 15, 15, 10, 11, 9],
+			[18, 14, 10],
+			[21, 14, 15]
+		]
+	},
+	{
+		"id": "abyssal_trench",
+		"index": 11,
+		"title": "11 // ABYSSAL TRENCH",
+		"subtitle": "Bioluminescent whirlpools, cryo vents & ABYSSAL KRAKEN • 6 Waves",
+		"enemies_desc": "Frost Liches, Storm Callers, Void Stalkers & ABYSSAL KRAKEN",
+		"accent": Color(0.18, 0.96, 0.78, 1.0),
+		"bg_color": Color(0.01, 0.05, 0.07, 1.0),
+		"bumpers": [
+			Vector2(-315.0, -140.0),
+			Vector2(315.0, -140.0),
+			Vector2(-315.0, 140.0),
+			Vector2(315.0, 140.0)
+		],
+		"pillars": [
+			Vector2(0.0, -165.0),
+			Vector2(-255.0, 145.0),
+			Vector2(255.0, 145.0)
+		],
+		"hazards": [
+			{"pos": Vector2(-215.0, -25.0), "radius": 62.0, "kind": "void"},
+			{"pos": Vector2(215.0, -25.0), "radius": 62.0, "kind": "void"},
+			{"pos": Vector2(0.0, 175.0), "radius": 62.0, "kind": "ice"}
+		],
+		"waves": [
+			[9, 11, 12, 13],
+			[9, 9, 11, 12, 8],
+			[11, 12, 12, 13, 15, 2],
+			[9, 11, 12, 13, 14, 15],
+			[19, 9, 11],
+			[26, 11, 12]
+		]
+	},
+	{
+		"id": "astral_nexus",
+		"index": 12,
+		"title": "12 // ASTRAL NEXUS",
+		"subtitle": "Cosmic starforge, chrono-tesla rifts & OBLIVION SOVEREIGN • 6 Waves",
+		"enemies_desc": "All Apex Elites, Twin Raid Guards & OBLIVION SOVEREIGN",
+		"accent": Color(1.0, 0.36, 0.88, 1.0),
+		"bg_color": Color(0.05, 0.02, 0.08, 1.0),
+		"bumpers": [
+			Vector2(-265.0, -145.0),
+			Vector2(265.0, -145.0),
+			Vector2(-265.0, 145.0),
+			Vector2(265.0, 145.0),
+			Vector2(-435.0, 0.0),
+			Vector2(435.0, 0.0)
+		],
+		"pillars": [
+			Vector2(-180.0, 0.0),
+			Vector2(180.0, 0.0)
+		],
+		"hazards": [
+			{"pos": Vector2(0.0, -175.0), "radius": 58.0, "kind": "chrono"},
+			{"pos": Vector2(-355.0, 165.0), "radius": 54.0, "kind": "tesla"},
+			{"pos": Vector2(355.0, 165.0), "radius": 54.0, "kind": "void"}
+		],
+		"waves": [
+			[11, 12, 14, 15],
+			[7, 8, 10, 13, 14, 15],
+			[9, 11, 12, 14, 15, 15],
+			[10, 11, 12, 13, 14, 15],
+			[20, 14, 15],
+			[23, 11, 15]
+		]
 	}
 ]
 
@@ -639,7 +838,7 @@ func get_selected_level() -> Dictionary:
 	return LEVELS[clampi(selected_level_idx, 0, LEVELS.size() - 1)]
 
 func get_infinite_arena_layout(wave_num: int) -> Dictionary:
-	var cycle: int = int(float(maxi(0, wave_num - 1)) / 3.0) % 7
+	var cycle: int = int(float(maxi(0, wave_num - 1)) / 3.0) % (LEVELS.size() + 1)
 	if cycle == 0:
 		return INFINITE_RIFT_LAYOUT
 	var base_lvl: Dictionary = LEVELS[clampi(cycle - 1, 0, LEVELS.size() - 1)].duplicate()

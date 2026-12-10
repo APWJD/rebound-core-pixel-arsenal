@@ -1,8 +1,14 @@
 # Godot 4+ specific ignores
 .godot/
 
+# Exported Web builds & itch.io zip bundle
+build/
+rebound_core_itch.zip
+
+# Exported Desktop releases (macOS .dmg/.app & Windows .exe/.zip)
+releases/
+*.dmg
+*.exe
+
 # macOS
 .DS_Store
-
-# Local packaged zip artifact (built from index.html + cover.png)
-rebound_core_itch.zip

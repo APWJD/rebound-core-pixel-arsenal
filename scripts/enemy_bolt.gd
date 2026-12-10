@@ -34,10 +34,12 @@ const DEFLECTED_COLOR: Color = Color(0.28, 1.0, 0.88, 1.0)
 
 var bolt_mode: int = BoltMode.STANDARD
 var is_deflected: bool = false
+var is_boss_bolt: bool = false
 var aftershock_blast: bool = false
 var magnetic_homing: float = 0.0
 var damage_mult: float = 1.0
 
+var _boss_parried: bool = false
 var _bounces_remaining: int = 1
 var _deflect_tier: int = 2
 var _speed: float = 340.0
@@ -46,27 +48,46 @@ var _boomerang_age: float = 0.0
 var _boomerang_origin_dir: Vector2 = Vector2.RIGHT
 var _split_timer: float = 0.62
 var _singularity_clock: float = 0.0
+var _last_trail_pos: Vector2 = Vector2(99999.0, 99999.0)
+
+static var _shared_circle_shape: CircleShape2D = null
+static var _shared_trail_curve: Curve = null
+static var _shared_add_mat: CanvasItemMaterial = null
+static var _cached_bolt_scene: PackedScene = null
+static var _active_bolt_count: int = 0
+
+func _enter_tree() -> void:
+	_active_bolt_count += 1
+
+func _exit_tree() -> void:
+	_active_bolt_count = maxi(0, _active_bolt_count - 1)
 
 func _ready() -> void:
 	add_to_group("enemy_bolts")
+	if not is_deflected:
+		add_to_group("hostile_bolts")
 	collision_layer = 16
 	collision_mask = 3
 
+	if _shared_circle_shape == null:
+		_shared_circle_shape = CircleShape2D.new()
+		_shared_circle_shape.radius = BOLT_RADIUS
 	if collision_shape.shape == null:
-		var circle: CircleShape2D = CircleShape2D.new()
-		circle.radius = BOLT_RADIUS
-		collision_shape.shape = circle
+		collision_shape.shape = _shared_circle_shape
+
+	if _shared_trail_curve == null:
+		_shared_trail_curve = Curve.new()
+		_shared_trail_curve.add_point(Vector2(0.0, 0.0))
+		_shared_trail_curve.add_point(Vector2(1.0, 1.0))
+	if _shared_add_mat == null:
+		_shared_add_mat = CanvasItemMaterial.new()
+		_shared_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 
 	trail_line.top_level = true
 	trail_line.global_position = Vector2.ZERO
 	trail_line.width = 8.0
-	var curve: Curve = Curve.new()
-	curve.add_point(Vector2(0.0, 0.0))
-	curve.add_point(Vector2(1.0, 1.0))
-	trail_line.width_curve = curve
-	var add_mat: CanvasItemMaterial = CanvasItemMaterial.new()
-	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	trail_line.material = add_mat
+	trail_line.width_curve = _shared_trail_curve
+	trail_line.material = _shared_add_mat
 
 	if not lifetime_timer.timeout.is_connected(_on_lifetime_timeout):
 		lifetime_timer.timeout.connect(_on_lifetime_timeout)
@@ -76,20 +97,27 @@ func _ready() -> void:
 
 	_update_visual_state()
 
-func setup_bolt(spawn_pos: Vector2, dir: Vector2, initial_speed: float = 340.0, mode_id: int = 0, dmg_scale: float = 1.0) -> void:
+func setup_bolt(spawn_pos: Vector2, dir: Vector2, initial_speed: float = 340.0, mode_id: int = 0, dmg_scale: float = 1.0, extra_bounces: int = 0, from_boss: bool = false) -> void:
 	global_position = spawn_pos
 	bolt_mode = clampi(mode_id, 0, 9)
+	is_boss_bolt = from_boss
+	_boss_parried = false
 	damage_mult = maxf(0.5, dmg_scale)
 	_speed = initial_speed
 	_boomerang_age = 0.0
 	_split_timer = 0.62
 	_singularity_clock = 0.0
-	if bolt_mode == BoltMode.STORM_SPARK or bolt_mode == BoltMode.BOOMERANG_SCYTHE:
-		_bounces_remaining = 3
-	elif bolt_mode == BoltMode.SNIPER or bolt_mode == BoltMode.FROST_SHARD:
-		_bounces_remaining = 2
-	else:
+	if is_boss_bolt:
 		_bounces_remaining = 1
+		collision_mask = 3
+	else:
+		if bolt_mode == BoltMode.STORM_SPARK or bolt_mode == BoltMode.BOOMERANG_SCYTHE:
+			_bounces_remaining = 3
+		elif bolt_mode == BoltMode.SNIPER or bolt_mode == BoltMode.FROST_SHARD:
+			_bounces_remaining = 2
+		else:
+			_bounces_remaining = 1
+		_bounces_remaining += maxi(0, extra_bounces)
 	var clean_dir: Vector2 = dir.normalized() if dir.length_squared() > 0.001 else Vector2.RIGHT
 	_boomerang_origin_dir = clean_dir
 	velocity = clean_dir * _speed
@@ -103,6 +131,23 @@ func setup_bolt(spawn_pos: Vector2, dir: Vector2, initial_speed: float = 340.0, 
 		_update_visual_state()
 
 func deflect(aim_dir: Vector2, start_tier: int = 2, enable_aftershock: bool = false, homing_strength: float = 0.0, extra_bounces: int = 0) -> bool:
+	if is_boss_bolt:
+		if _boss_parried:
+			return false
+		_boss_parried = true
+		if is_in_group("hostile_bolts"):
+			remove_from_group("hostile_bolts")
+		collision_mask = 1
+		_bounces_remaining = 1
+		var boss_redir: Vector2 = aim_dir.normalized() if aim_dir.length_squared() > 0.001 else (-velocity).normalized()
+		if boss_redir.length_squared() < 0.001:
+			boss_redir = Vector2.UP
+		velocity = boss_redir * maxf(_speed, 540.0)
+		if bolt_mode != BoltMode.MINE and bolt_mode != BoltMode.BOOMERANG_SCYTHE:
+			bolt_sprite.rotation = boss_redir.angle()
+		lifetime_timer.start(2.2)
+		return true
+
 	aftershock_blast = aftershock_blast or enable_aftershock
 	magnetic_homing = maxf(magnetic_homing, homing_strength)
 
@@ -116,6 +161,8 @@ func deflect(aim_dir: Vector2, start_tier: int = 2, enable_aftershock: bool = fa
 		return false
 
 	is_deflected = true
+	if is_in_group("hostile_bolts"):
+		remove_from_group("hostile_bolts")
 	collision_mask = 5
 	_deflect_tier = clampi(start_tier, 2, 8)
 	_bounces_remaining = (6 if aftershock_blast else 4) + extra_bounces
@@ -162,15 +209,16 @@ func _update_visual_state() -> void:
 		trail_line.width = 11.0 if is_deflected else (10.0 if bolt_mode == BoltMode.GRAV_SINGULARITY else 7.5)
 
 func _physics_process(delta: float) -> void:
-	if bolt_mode == BoltMode.MINE and not is_deflected:
+	var hostile_active: bool = (not is_deflected) and (not _boss_parried)
+	if bolt_mode == BoltMode.MINE and hostile_active:
 		_mine_clock += delta
 		velocity = velocity.move_toward(Vector2.ZERO, 240.0 * delta)
 		bolt_sprite.rotation += delta * 2.2
 		_check_mine_proximity()
 		queue_redraw()
-	elif bolt_mode == BoltMode.MANA_SIPHON and not is_deflected:
+	elif bolt_mode == BoltMode.MANA_SIPHON and hostile_active:
 		_steer_toward_player(delta)
-	elif bolt_mode == BoltMode.BOOMERANG_SCYTHE and not is_deflected:
+	elif bolt_mode == BoltMode.BOOMERANG_SCYTHE and hostile_active:
 		_boomerang_age += delta
 		bolt_sprite.rotation += delta * 15.5
 		if _boomerang_age < 0.52:
@@ -186,13 +234,13 @@ func _physics_process(delta: float) -> void:
 			var cur_d: Vector2 = velocity.normalized() if velocity.length_squared() > 1.0 else ret_dir
 			var ramp: float = clampf((_boomerang_age - 0.52) * 2.4, 0.35, 1.15)
 			velocity = cur_d.lerp(ret_dir, clampf(4.6 * delta, 0.0, 0.42)).normalized() * (_speed * ramp)
-	elif bolt_mode == BoltMode.PRISM_SPLITTER and not is_deflected:
+	elif bolt_mode == BoltMode.PRISM_SPLITTER and hostile_active:
 		_split_timer -= delta
 		bolt_sprite.rotation += delta * 9.5
 		if _split_timer <= 0.0:
 			_shatter_prism_splitter()
 			return
-	elif bolt_mode == BoltMode.GRAV_SINGULARITY and not is_deflected:
+	elif bolt_mode == BoltMode.GRAV_SINGULARITY and hostile_active:
 		_singularity_clock += delta
 		bolt_sprite.rotation -= delta * 7.5
 		_apply_singularity_pull(delta)
@@ -204,7 +252,7 @@ func _physics_process(delta: float) -> void:
 			_steer_toward_enemy(delta)
 
 	var remaining: Vector2 = velocity * delta
-	var steps: int = 2
+	var steps: int = 2 if is_deflected else 1
 	while remaining.length_squared() > 0.0001 and steps > 0:
 		steps -= 1
 		var col_info: KinematicCollision2D = move_and_collide(remaining)
@@ -214,7 +262,7 @@ func _physics_process(delta: float) -> void:
 		var hit_pos: Vector2 = col_info.get_position()
 		var collider: Object = col_info.get_collider()
 
-		if not is_deflected and collider != null and collider.has_method("take_damage"):
+		if hostile_active and collider != null and collider.has_method("take_damage"):
 			if bolt_mode == BoltMode.MINE or bolt_mode == BoltMode.MAGMA_ORB or bolt_mode == BoltMode.GRAV_SINGULARITY:
 				_detonate_mine(false)
 				return
@@ -231,19 +279,21 @@ func _physics_process(delta: float) -> void:
 			queue_free()
 			return
 
-		if is_deflected and collider != null and collider.has_method("take_kinetic_hit"):
-			if bolt_mode == BoltMode.MINE or bolt_mode == BoltMode.MAGMA_ORB or bolt_mode == BoltMode.GRAV_SINGULARITY:
-				_detonate_mine(true)
-				return
-			var dmg: float = 42.0 + float(_deflect_tier - 2) * 24.0
-			var killed: bool = bool(collider.call("take_kinetic_hit", dmg, velocity.normalized() * 460.0, _deflect_tier, true))
-			GameFeel.play_enemy_hit(_deflect_tier, killed)
-			GameFeel.hit_stop(0.038, 0.05)
-			GameFeel.add_shake(0.22, 0.014, Color(0.3, 1.0, 0.88, 0.20))
-			GameFeel.spawn_burst(hit_pos, DEFLECTED_COLOR, 18, 1.15, "star")
-			if killed and aftershock_blast:
-				_trigger_aftershock(hit_pos)
-			deflected_enemy_hit.emit(hit_pos, dmg, killed)
+		if is_deflected and not is_boss_bolt and collider != null and collider.has_method("take_kinetic_hit"):
+			var hit_boss: bool = collider.has_method("is_boss_archetype") and bool(collider.call("is_boss_archetype"))
+			if not hit_boss:
+				if bolt_mode == BoltMode.MINE or bolt_mode == BoltMode.MAGMA_ORB or bolt_mode == BoltMode.GRAV_SINGULARITY:
+					_detonate_mine(true)
+					return
+				var dmg: float = 42.0 + float(_deflect_tier - 2) * 24.0
+				var killed: bool = bool(collider.call("take_kinetic_hit", dmg, velocity.normalized() * 460.0, _deflect_tier, true))
+				GameFeel.play_enemy_hit(_deflect_tier, killed)
+				GameFeel.hit_stop(0.038, 0.05)
+				GameFeel.add_shake(0.22, 0.014, Color(0.3, 1.0, 0.88, 0.20))
+				GameFeel.spawn_burst(hit_pos, DEFLECTED_COLOR, 18, 1.15, "star")
+				if killed and aftershock_blast:
+					_trigger_aftershock(hit_pos)
+				deflected_enemy_hit.emit(hit_pos, dmg, killed)
 			if _bounces_remaining <= 0:
 				queue_free()
 				return
@@ -255,20 +305,20 @@ func _physics_process(delta: float) -> void:
 				bolt_sprite.rotation = velocity.angle()
 			continue
 
-		if collider != null and collider.has_method("trigger_bump"):
+		if is_deflected and not is_boss_bolt and collider != null and collider.has_method("trigger_bump"):
 			collider.call("trigger_bump", hit_pos)
-			if is_deflected:
-				_deflect_tier = mini(_deflect_tier + 1, 8)
-				_bounces_remaining = mini(_bounces_remaining + 1, 9)
-				_speed = minf(_speed * 1.12, 1280.0)
+			_deflect_tier = mini(_deflect_tier + 1, 8)
+			_bounces_remaining = mini(_bounces_remaining + 1, 9)
+			_speed = minf(_speed * 1.12, 1280.0)
 
 		if (bolt_mode == BoltMode.MINE or bolt_mode == BoltMode.GRAV_SINGULARITY) and is_deflected and _bounces_remaining <= 2:
 			_detonate_mine(true)
 			return
 
 		if _bounces_remaining <= 0:
-			var burst_col: Color = _get_mode_color()
-			GameFeel.spawn_burst(hit_pos, burst_col, 8, 0.75, "chunk")
+			if is_deflected or _active_bolt_count <= 32:
+				var burst_col: Color = _get_mode_color()
+				GameFeel.spawn_burst(hit_pos, burst_col, 6, 0.75, "chunk")
 			queue_free()
 			return
 
@@ -281,8 +331,9 @@ func _physics_process(delta: float) -> void:
 		remaining = col_info.get_remainder().bounce(normal)
 		if bolt_mode != BoltMode.MINE and bolt_mode != BoltMode.BOOMERANG_SCYTHE and bolt_mode != BoltMode.GRAV_SINGULARITY:
 			bolt_sprite.rotation = velocity.angle()
-		var spark_col: Color = _get_mode_color()
-		GameFeel.spawn_burst(hit_pos, spark_col, 7, 0.7, "chunk")
+		if is_deflected or _active_bolt_count <= 22:
+			var spark_col: Color = _get_mode_color()
+			GameFeel.spawn_burst(hit_pos, spark_col, 5, 0.7, "chunk")
 
 	if absf(global_position.x) > 610.0 or absf(global_position.y) > 340.0:
 		queue_free()
@@ -291,18 +342,24 @@ func _shatter_prism_splitter() -> void:
 	var parent_node: Node = get_parent()
 	GameFeel.play_prism_shatter()
 	GameFeel.spawn_shockwave(global_position, 64.0, PRISM_COLOR, 0.22, 3.5)
-	GameFeel.spawn_burst(global_position, PRISM_COLOR, 18, 1.15, "star")
+	GameFeel.spawn_burst(global_position, PRISM_COLOR, 14, 1.15, "star")
 	if parent_node != null:
-		var bolt_scene: PackedScene = ResourceLoader.load("res://scenes/enemy_bolt.tscn") as PackedScene
+		if _cached_bolt_scene == null:
+			_cached_bolt_scene = ResourceLoader.load("res://scenes/enemy_bolt.tscn") as PackedScene
+		var bolt_scene: PackedScene = _cached_bolt_scene
 		if bolt_scene != null:
 			var base_ang: float = velocity.angle()
 			for i: int in range(5):
+				if parent_node.get_child_count() >= 120:
+					break
 				var ang: float = base_ang + (TAU / 5.0) * float(i)
 				var shard_dir: Vector2 = Vector2.from_angle(ang)
+				var spawn_at: Vector2 = global_position + shard_dir * 10.0
 				var child_bolt: Node2D = bolt_scene.instantiate() as Node2D
+				child_bolt.position = spawn_at
 				parent_node.add_child(child_bolt)
 				var sub_mode: int = BoltMode.FROST_SHARD if (i % 2 == 1) else BoltMode.STANDARD
-				child_bolt.call("setup_bolt", global_position + shard_dir * 10.0, shard_dir, 365.0, sub_mode, damage_mult)
+				child_bolt.call("setup_bolt", spawn_at, shard_dir, 365.0, sub_mode, damage_mult, 0, is_boss_bolt)
 				var main_scene: Node = get_tree().current_scene
 				if main_scene != null and main_scene.has_method("_on_deflected_bolt_hit") and child_bolt.has_signal("deflected_enemy_hit"):
 					child_bolt.connect("deflected_enemy_hit", Callable(main_scene, "_on_deflected_bolt_hit"))
@@ -347,6 +404,8 @@ func _steer_toward_enemy(delta: float) -> void:
 	for n: Node in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(n):
 			continue
+		if n.has_method("is_boss_archetype") and bool(n.call("is_boss_archetype")):
+			continue
 		var en: Node2D = n as Node2D
 		if en == null:
 			continue
@@ -370,19 +429,26 @@ func _check_mine_proximity() -> void:
 		_detonate_mine(false)
 
 func _detonate_mine(friendly: bool) -> void:
+	if is_boss_bolt and _boss_parried:
+		GameFeel.spawn_burst(global_position, _get_mode_color(), 10, 0.85, "chunk")
+		queue_free()
+		return
+	var use_friendly: bool = friendly and not is_boss_bolt
 	var is_grav: bool = bolt_mode == BoltMode.GRAV_SINGULARITY
-	var radius: float = (138.0 if is_grav else 128.0) if friendly else (94.0 if is_grav else 84.0)
-	var col: Color = DEFLECTED_COLOR if friendly else (SINGULARITY_COLOR if is_grav else Color(1.0, 0.42, 0.22, 1.0))
+	var radius: float = (138.0 if is_grav else 128.0) if use_friendly else (94.0 if is_grav else 84.0)
+	var col: Color = DEFLECTED_COLOR if use_friendly else (SINGULARITY_COLOR if is_grav else Color(1.0, 0.42, 0.22, 1.0))
 	GameFeel.play_explosion()
 	GameFeel.spawn_decal(global_position, true)
 	GameFeel.spawn_shockwave(global_position, radius, col, 0.32, 5.0)
 	GameFeel.spawn_burst(global_position, col, 24, 1.35, "chunk")
 	GameFeel.add_shake(0.32, 0.02, Color(col.r, col.g, col.b, 0.24))
 
-	if friendly:
+	if use_friendly:
 		var f_dmg: float = 98.0 if is_grav else 88.0
 		for n: Node in get_tree().get_nodes_in_group("enemies"):
 			if not is_instance_valid(n):
+				continue
+			if n.has_method("is_boss_archetype") and bool(n.call("is_boss_archetype")):
 				continue
 			var en: Node2D = n as Node2D
 			if en != null and en.global_position.distance_to(global_position) <= radius and en.has_method("take_kinetic_hit"):
@@ -406,14 +472,24 @@ func _trigger_aftershock(center: Vector2) -> void:
 	for n: Node in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(n):
 			continue
+		if n.has_method("is_boss_archetype") and bool(n.call("is_boss_archetype")):
+			continue
 		var en: Node2D = n as Node2D
 		if en != null and en.global_position.distance_to(center) <= 92.0 and en.has_method("take_kinetic_hit"):
 			var push: Vector2 = (en.global_position - center).normalized() * 380.0
 			en.call("take_kinetic_hit", 32.0, push, 3, true)
 
 func _process(_delta: float) -> void:
-	trail_line.add_point(global_position.round())
-	var max_pts: int = 15 if is_deflected else (5 if bolt_mode == BoltMode.MINE else 10)
+	if not is_deflected and (bolt_mode == BoltMode.MINE or _active_bolt_count > 42):
+		if trail_line.get_point_count() > 0:
+			trail_line.clear_points()
+		return
+	var cur_pos: Vector2 = global_position.round()
+	if cur_pos.distance_squared_to(_last_trail_pos) < 64.0 and trail_line.get_point_count() > 0:
+		return
+	_last_trail_pos = cur_pos
+	trail_line.add_point(cur_pos)
+	var max_pts: int = 7 if is_deflected else 4
 	while trail_line.get_point_count() > max_pts:
 		trail_line.remove_point(0)
 
@@ -421,8 +497,6 @@ func _on_lifetime_timeout() -> void:
 	if bolt_mode == BoltMode.MINE or bolt_mode == BoltMode.GRAV_SINGULARITY:
 		_detonate_mine(is_deflected)
 		return
-	var col: Color = _get_mode_color()
-	GameFeel.spawn_burst(global_position, col, 7, 0.6, "chunk")
 	queue_free()
 
 func _draw() -> void:

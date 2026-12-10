@@ -9,7 +9,7 @@ const BASE_SHOCKWAVE_DAMAGE: float = 20.0
 @onready var collision_shape: CollisionShape2D = $CollisionShape2D
 @onready var shadow_sprite: Sprite2D = $ShadowSprite
 @onready var bumper_sprite: Sprite2D = $BumperSprite
-@onready var hit_burst_particles: GPUParticles2D = $HitBurstParticles
+@onready var hit_burst_particles: CPUParticles2D = $HitBurstParticles
 
 var wizard_mode: bool = false
 var _pulse_phase: float = 0.0
@@ -45,21 +45,17 @@ func _configure_particles() -> void:
 	hit_burst_particles.one_shot = true
 	hit_burst_particles.explosiveness = 0.95
 	hit_burst_particles.emitting = false
-
-	var pmat: ParticleProcessMaterial = ParticleProcessMaterial.new()
-	pmat.particle_flag_disable_z = true
-	pmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	pmat.emission_sphere_radius = BUMPER_RADIUS * 0.65
-	pmat.spread = 180.0
-	pmat.initial_velocity_min = 110.0
-	pmat.initial_velocity_max = 260.0
-	pmat.gravity = Vector3.ZERO
-	pmat.damping_min = 200.0
-	pmat.damping_max = 320.0
-	pmat.scale_min = 0.8
-	pmat.scale_max = 1.4
-	pmat.color = Color(1.0, 0.88, 0.28, 1.0)
-	hit_burst_particles.process_material = pmat
+	hit_burst_particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+	hit_burst_particles.emission_sphere_radius = BUMPER_RADIUS * 0.65
+	hit_burst_particles.spread = 180.0
+	hit_burst_particles.gravity = Vector2.ZERO
+	hit_burst_particles.initial_velocity_min = 110.0
+	hit_burst_particles.initial_velocity_max = 260.0
+	hit_burst_particles.damping_min = 200.0
+	hit_burst_particles.damping_max = 320.0
+	hit_burst_particles.scale_amount_min = 0.8
+	hit_burst_particles.scale_amount_max = 1.4
+	hit_burst_particles.color = Color(1.0, 0.88, 0.28, 1.0)
 
 func _process(delta: float) -> void:
 	_pulse_phase = fmod(_pulse_phase + delta * 3.0, TAU)
@@ -85,7 +81,7 @@ func trigger_bump(_impact_point: Vector2) -> void:
 	var radius: float = BASE_SHOCKWAVE_RADIUS * (1.35 if wizard_mode else 1.0)
 	var ring_col: Color = Color(0.35, 1.0, 0.72, 0.95) if wizard_mode else Color(1.0, 0.86, 0.25, 0.92)
 	GameFeel.spawn_shockwave(global_position, radius, ring_col, 0.28, 4.0)
-	GameFeel.add_shake(0.20, 0.014)
+	GameFeel.add_shake(0.06, 0.005)
 	_zap_nearby_enemies(radius)
 	bumper_triggered.emit(global_position)
 

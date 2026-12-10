@@ -16,6 +16,8 @@ const FRICTION: float = 2300.0
 const DASH_SPEED: float = 810.0
 const REPULSE_BASE_RANGE: float = 96.0
 const MAX_OVERCHARGE: float = 100.0
+const SUPPLEMENT_MP_COST: float = 24.0
+const SUPPLEMENT_COOLDOWN: float = 2.6
 
 @onready var collision_shape: CollisionShape2D = $CollisionShape2D
 @onready var dash_trail: Line2D = $DashTrail
@@ -95,6 +97,10 @@ var _phoenix_ready: bool = false
 
 var _shot_counter: int = 0
 var _low_mp_notice_cd: float = 0.0
+var _supplement_cd: float = 0.0
+var _dash_trail_pool_cd: float = 0.0
+var _is_recalling_orb: bool = false
+var _recall_safe_timer: float = 0.0
 
 var _frames: Array[ImageTexture] = []
 var _anim_clock: float = 0.0
@@ -190,7 +196,7 @@ func _build_visuals() -> void:
 
 func configure_character(char_dict: Dictionary, keep_upgrades: Array[String] = []) -> void:
 	character_id = str(char_dict.get("id", "gunner"))
-	base_max_hp = float(char_dict.get("hp", 22.0))
+	base_max_hp = float(char_dict.get("hp", 34.0))
 	base_max_mp = float(char_dict.get("mp", 100.0))
 	base_mp_cost = float(char_dict.get("mp_cost", 6.0))
 	base_mp_regen = float(char_dict.get("mp_regen", 13.5))
@@ -226,6 +232,10 @@ func reset_player(spawn_pos: Vector2) -> void:
 	_chill_timer = 0.0
 	_hazard_burn_cd = 0.0
 	_low_mp_notice_cd = 0.0
+	_supplement_cd = 0.0
+	_dash_trail_pool_cd = 0.0
+	_is_recalling_orb = false
+	_recall_safe_timer = 0.0
 	_shot_counter = 0
 	if is_instance_valid(_active_hook):
 		_active_hook.queue_free()
@@ -313,8 +323,8 @@ func apply_upgrade(upgrade_id: String) -> void:
 			upg_aftershock = true
 		"armor_hull":
 			max_hp += 7.0
-			current_hp = minf(max_hp, current_hp + 7.0)
 			speed_mult = minf(speed_mult + 0.14, 1.60)
+			bank_rally_reserve(7.0)
 			health_changed.emit(current_hp, rally_hp, max_hp)
 		"gunner_gatling":
 			upg_gunner_gatling = true
@@ -360,7 +370,7 @@ func apply_upgrade(upgrade_id: String) -> void:
 			upg_mythic_phoenix_core = true
 			_phoenix_ready = true
 			max_hp += 10.0
-			current_hp = minf(max_hp, current_hp + 10.0)
+			bank_rally_reserve(10.0)
 			max_mp += 55.0
 			current_mp = max_mp
 			health_changed.emit(current_hp, rally_hp, max_hp)
@@ -372,12 +382,12 @@ func register_soul_kill() -> void:
 	if _soul_stacks < 50:
 		_soul_stacks += 1
 		max_hp += 1.0
-		current_hp = minf(max_hp, current_hp + 1.5)
+		bank_rally_reserve(1.5)
 		health_changed.emit(current_hp, rally_hp, max_hp)
 		if _soul_stacks % 5 == 0:
-			GameFeel.spawn_floating_text(global_position + Vector2(0.0, -26.0), "SOUL +%d MAX HP!" % _soul_stacks, Color(1.0, 0.42, 0.76, 1.0), 14)
+			GameFeel.spawn_floating_text(global_position + Vector2(0.0, -26.0), "SOUL +%d MAX HP! [R]" % _soul_stacks, Color(1.0, 0.42, 0.76, 1.0), 14)
 	else:
-		heal_direct(1.0)
+		bank_rally_reserve(1.0)
 	restore_mp(6.0)
 
 func recharge_phoenix_core() -> void:
@@ -389,20 +399,21 @@ func _try_phoenix_rebirth() -> bool:
 	if not upg_mythic_phoenix_core or not _phoenix_ready:
 		return false
 	_phoenix_ready = false
-	current_hp = maxf(8.0, roundf(max_hp * 0.65))
-	rally_hp = max_hp - current_hp
+	current_hp = 1.0
+	rally_hp = maxf(0.0, max_hp - current_hp)
+	_rally_hold_timer = 5.0
 	current_mp = max_mp
 	_invulnerable = true
-	invuln_timer.start(1.65)
+	invuln_timer.start(1.85)
 	GameFeel.play_phoenix_revive()
-	GameFeel.spawn_floating_text(global_position + Vector2(0.0, -34.0), "PHOENIX REBOUND!", Color(1.0, 0.72, 0.20, 1.0), 20)
+	GameFeel.spawn_floating_text(global_position + Vector2(0.0, -34.0), "PHOENIX SAVE! PRESS [R] TO SUPPLEMENT!", Color(1.0, 0.72, 0.20, 1.0), 18)
 	_unleash_kinetic_nova()
 	health_changed.emit(current_hp, rally_hp, max_hp)
 	mp_changed.emit(current_mp, max_mp)
 	return true
 
 func _trigger_chrono_parry_burst(origin_pos: Vector2) -> void:
-	heal_direct(3.0)
+	bank_rally_reserve(4.0)
 	restore_mp(28.0)
 	GameFeel.spawn_shockwave(origin_pos, 240.0, Color(0.38, 0.98, 1.0, 0.95), 0.30, 4.5)
 	for en: Node in get_tree().get_nodes_in_group("enemies"):
@@ -413,13 +424,72 @@ func _trigger_chrono_parry_burst(origin_pos: Vector2) -> void:
 			var c_dir: Vector2 = Vector2.from_angle(float(q_i) * (PI * 0.5) + _aim_dir.angle())
 			WeaponEntities.spawn_crescent_wave(proj_container, self, origin_pos + c_dir * 18.0, c_dir, 26.0, 2, upg_aftershock, 1.1, 1.15)
 
-func heal_direct(amount: float) -> void:
+func bank_rally_reserve(amount: float) -> void:
 	if _is_dead or amount <= 0.0:
 		return
-	current_hp = minf(max_hp, current_hp + amount)
+	var missing: float = maxf(0.0, max_hp - current_hp)
+	if missing <= 0.01:
+		return
+	rally_hp = minf(missing, rally_hp + amount)
+	_rally_hold_timer = maxf(_rally_hold_timer, 3.2 if upg_vampiric else 2.4)
+	health_changed.emit(current_hp, rally_hp, max_hp)
+
+func bank_repair_pickup(amount: float) -> void:
+	if _is_dead:
+		return
+	restore_mp(16.0)
+	bank_rally_reserve(amount)
+	GameFeel.spawn_floating_text(global_position + Vector2(0.0, -24.0), "+%d RESERVE — PRESS [R]!" % int(round(amount)), Color(0.35, 1.0, 0.68, 1.0), 15)
+
+func heal_direct(amount: float) -> void:
+	# Automatic Core Integrity recovery is disabled; bank into Reserve for [R] Core Supplement instead.
+	bank_rally_reserve(amount)
+
+func get_supplement_mp_cost() -> float:
+	return 16.0 if upg_vampiric else SUPPLEMENT_MP_COST
+
+func get_supplement_cooldown_left() -> float:
+	return _supplement_cd
+
+func _try_supplement_core() -> void:
+	if _is_dead or not controls_enabled:
+		return
+	if current_hp >= max_hp - 0.05:
+		GameFeel.spawn_floating_text(global_position + Vector2(0.0, -24.0), "CORE INTEGRITY FULL!", Color(0.35, 1.0, 0.86, 1.0), 14)
+		return
+	if _supplement_cd > 0.0:
+		GameFeel.spawn_floating_text(global_position + Vector2(0.0, -24.0), "SUPPLEMENT CD %.1fs" % _supplement_cd, Color(0.68, 0.86, 1.0, 1.0), 14)
+		return
+	var mp_req: float = get_supplement_mp_cost()
+	if current_mp < mp_req:
+		GameFeel.play_low_mp()
+		GameFeel.spawn_floating_text(global_position + Vector2(0.0, -26.0), "NEED %d MP FOR [R] SUPPLEMENT!" % int(round(mp_req)), Color(1.0, 0.58, 0.30, 1.0), 14)
+		return
+
+	current_mp = maxf(0.0, current_mp - mp_req)
+	_supplement_cd = 1.6 if upg_vampiric else SUPPLEMENT_COOLDOWN
+
+	var base_supp: float = 8.0 if upg_vampiric else 5.0
+	var reserve_used: float = rally_hp
+	var raw_heal: float = base_supp + reserve_used
+	var actual_heal: float = minf(max_hp - current_hp, raw_heal)
+	current_hp = minf(max_hp, current_hp + actual_heal)
+	rally_hp = maxf(0.0, maxf(0.0, rally_hp - reserve_used))
 	rally_hp = minf(rally_hp, max_hp - current_hp)
+	total_hp_bounced_back += actual_heal
+
+	_invulnerable = true
+	invuln_timer.start(maxf(invuln_timer.time_left, 0.28))
 	if not is_critical_overdrive():
 		GameFeel.set_base_tint(Color(0.95, 0.97, 1.0, 1.0))
+
+	GameFeel.play_rally_heal()
+	GameFeel.add_shake(0.16, 0.012, Color(0.24, 1.0, 0.72, 0.22))
+	GameFeel.spawn_shockwave(global_position, 118.0, Color(0.24, 1.0, 0.72, 0.95), 0.28, 4.5)
+	GameFeel.spawn_burst(global_position, Color(0.35, 1.0, 0.68, 1.0), 18, 1.05, "plus")
+	GameFeel.spawn_floating_text(global_position + Vector2(0.0, -28.0), "+%d HP CORE SUPPLEMENT!" % maxi(1, int(round(actual_heal))), Color(0.32, 1.0, 0.72, 1.0), 17)
+
+	mp_changed.emit(current_mp, max_mp)
 	health_changed.emit(current_hp, rally_hp, max_hp)
 
 func restore_mp(amount: float) -> void:
@@ -467,12 +537,17 @@ func apply_hazard_burn(dmg: float) -> void:
 	_hazard_burn_cd = 0.68
 	take_damage(dmg, -velocity.normalized() if velocity.length_squared() > 4.0 else Vector2.UP)
 
+func is_recalling_orb_safe() -> bool:
+	return _is_recalling_orb or _recall_safe_timer > 0.0 or Input.is_action_pressed("recall")
+
 func take_orb_pellet_hit(dmg: float, knock_dir: Vector2, orb_tier: int) -> void:
 	if _is_dead or _dash_timer > 0.0 or _hook_zip_active or not controls_enabled:
 		return
+	if is_recalling_orb_safe():
+		return
 
 	if upg_mythic_orb_mastery:
-		heal_direct(2.0)
+		bank_rally_reserve(3.0)
 		restore_mp(22.0)
 		add_overcharge(14.0)
 		apply_ice_glide(0.45)
@@ -493,7 +568,7 @@ func take_orb_pellet_hit(dmg: float, knock_dir: Vector2, orb_tier: int) -> void:
 				if orb_n.has_method("repulse_smash"):
 					orb_n.call("repulse_smash", target_dir, 2)
 		GameFeel.play_parry(2)
-		GameFeel.spawn_floating_text(global_position + Vector2(0.0, -26.0), "CELESTIAL AEGIS! +2 HP", Color(0.44, 1.0, 0.80, 1.0), 16)
+		GameFeel.spawn_floating_text(global_position + Vector2(0.0, -26.0), "CELESTIAL AEGIS! +3 RSV [R]", Color(0.44, 1.0, 0.80, 1.0), 16)
 		return
 
 	var clean_knock: Vector2 = knock_dir.normalized() if knock_dir.length_squared() > 0.001 else Vector2.DOWN
@@ -543,8 +618,8 @@ func notify_weapon_hit(world_pos: Vector2, damage: float, killed: bool) -> void:
 	if _is_dead:
 		return
 	add_overcharge(7.5 if killed else 3.2)
-	recover_rally_health(3.0 if killed else 1.4)
 	if killed:
+		bank_rally_reserve(1.0)
 		restore_mp(3.5)
 	weapon_enemy_hit.emit(world_pos, damage, killed)
 
@@ -553,10 +628,8 @@ func notify_remote_parry(world_pos: Vector2) -> void:
 		return
 	_parry_combo += 1
 	add_overcharge(18.0)
-	recover_rally_health(5.0)
+	bank_rally_reserve(4.5 if upg_vampiric else 2.0)
 	restore_mp(20.0 if upg_vampiric else 12.0)
-	if upg_vampiric:
-		heal_direct(2.0)
 	if upg_gauntlet_aegis_counter:
 		_trigger_royal_aegis_counter(world_pos)
 	if upg_mythic_chrono_parry:
@@ -590,6 +663,9 @@ func _physics_process(delta: float) -> void:
 	_chill_timer = maxf(0.0, _chill_timer - delta)
 	_hazard_burn_cd = maxf(0.0, _hazard_burn_cd - delta)
 	_low_mp_notice_cd = maxf(0.0, _low_mp_notice_cd - delta)
+	_supplement_cd = maxf(0.0, _supplement_cd - delta)
+	_dash_trail_pool_cd = maxf(0.0, _dash_trail_pool_cd - delta)
+	_recall_safe_timer = maxf(0.0, _recall_safe_timer - delta)
 	_update_rally_decay(delta)
 
 	if current_mp < max_mp:
@@ -620,6 +696,16 @@ func _physics_process(delta: float) -> void:
 	elif _dash_timer > 0.0:
 		_dash_timer -= delta
 		velocity = _dash_vel
+		if upg_molotov_fire_trail and is_instance_valid(effects_container) and _dash_trail_pool_cd <= 0.0:
+			_dash_trail_pool_cd = 0.09
+			var trail_p: WeaponEntities.NapalmPool = WeaponEntities.NapalmPool.new()
+			trail_p.global_position = global_position.round()
+			trail_p.owner_player = self
+			trail_p.pool_radius = 40.0
+			trail_p.tick_damage = 8.0
+			trail_p.lifetime = 2.2
+			trail_p.blue_flame = upg_molotov_blue_flame
+			effects_container.add_child(trail_p)
 		var col_info: KinematicCollision2D = move_and_collide(velocity * delta)
 		if col_info != null:
 			_handle_dash_collision(col_info)
@@ -688,8 +774,13 @@ func _handle_combat_inputs(delta: float) -> void:
 	if Input.is_action_just_pressed("nova") and overcharge >= MAX_OVERCHARGE:
 		_unleash_kinetic_nova()
 
+	if Input.is_action_just_pressed("supplement_core"):
+		_try_supplement_core()
+
 	var orbs: Array[Node] = get_tree().get_nodes_in_group("kinetic_orb")
 	if Input.is_action_pressed("recall") and orbs.size() > 0:
+		_is_recalling_orb = true
+		_recall_safe_timer = 0.24
 		var anchor: Vector2 = global_position + _aim_dir * 42.0
 		recall_tether.clear_points()
 		for orb_node: Node in orbs:
@@ -699,6 +790,7 @@ func _handle_combat_inputs(delta: float) -> void:
 				recall_tether.add_point((orb_node as Node2D).global_position.round())
 		recall_tether.default_color = Color(0.32, 0.96, 1.0, 0.72)
 	else:
+		_is_recalling_orb = false
 		recall_tether.clear_points()
 
 func _compute_volley_angles(count: int, step_rad: float) -> Array[float]:
@@ -820,66 +912,79 @@ func _perform_weapon_and_repulse() -> void:
 	var is_gauntlet: bool = character_id == "gauntlet"
 	var base_arc_reach: float = (REPULSE_BASE_RANGE * 1.15) if is_gauntlet else 70.0
 	var reach: float = base_arc_reach * (1.28 if upg_wide_arc else 1.0) * (1.20 if overdrive else 1.0)
-
-	var candidates: Array[Node] = []
-	for body: Node2D in repulse_area.get_overlapping_bodies():
-		if not candidates.has(body):
-			candidates.append(body)
-	for orb_node: Node in get_tree().get_nodes_in_group("kinetic_orb"):
-		if not candidates.has(orb_node):
-			candidates.append(orb_node)
-	for bolt_node: Node in get_tree().get_nodes_in_group("enemy_bolts"):
-		if not candidates.has(bolt_node):
-			candidates.append(bolt_node)
-
+	var reach_sq: float = reach * reach
+	var min_dot: float = -0.35 if (upg_wide_arc or is_gauntlet) else -0.10
 	var bonus_tier: int = (3 if overdrive else 2) if is_gauntlet else (2 if overdrive else 1)
 	var homing_val: float = 2.4 if upg_magnetic else 0.0
-	for item: Node in candidates:
-		if not is_instance_valid(item):
-			continue
-		var node2d: Node2D = item as Node2D
-		if node2d == null:
-			continue
-		var offset: Vector2 = node2d.global_position - global_position
-		var dist: float = offset.length()
-		if dist > reach:
-			continue
-		var dir_to_item: Vector2 = offset / maxf(dist, 0.001)
-		var min_dot: float = -0.35 if (upg_wide_arc or is_gauntlet) else -0.10
-		if dist > 40.0 and _aim_dir.dot(dir_to_item) < min_dot:
-			continue
 
-		if node2d.is_in_group("kinetic_orb") and node2d.has_method("repulse_smash"):
-			node2d.call("repulse_smash", _aim_dir, bonus_tier)
+	for orb_node: Node in get_tree().get_nodes_in_group("kinetic_orb"):
+		if not is_instance_valid(orb_node):
+			continue
+		var orb2d: Node2D = orb_node as Node2D
+		if orb2d == null:
+			continue
+		var offset_o: Vector2 = orb2d.global_position - global_position
+		var dist_sq_o: float = offset_o.length_squared()
+		if dist_sq_o > reach_sq:
+			continue
+		if dist_sq_o > 1600.0 and _aim_dir.dot(offset_o / sqrt(dist_sq_o)) < min_dot:
+			continue
+		if orb2d.has_method("repulse_smash"):
+			orb2d.call("repulse_smash", _aim_dir, bonus_tier)
 			add_overcharge(9.0)
 			restore_mp(8.0)
 			if upg_gauntlet_aegis_counter:
-				_trigger_royal_aegis_counter(node2d.global_position)
-			GameFeel.hit_stop(0.032, 0.05)
-			GameFeel.add_shake(0.18, 0.014)
-		elif node2d.is_in_group("enemy_bolts") and node2d.has_method("deflect"):
-			var freshly_parried: bool = bool(node2d.call("deflect", _aim_dir, 3 if overdrive else 2, upg_aftershock, homing_val, upg_ricochet_plus_stacks * 2))
+				_trigger_royal_aegis_counter(orb2d.global_position)
+			GameFeel.hit_stop(0.022, 0.20)
+			GameFeel.add_shake(0.16, 0.012)
+
+	for bolt_node: Node in get_tree().get_nodes_in_group("enemy_bolts"):
+		if not is_instance_valid(bolt_node):
+			continue
+		var bolt2d: Node2D = bolt_node as Node2D
+		if bolt2d == null:
+			continue
+		var offset_b: Vector2 = bolt2d.global_position - global_position
+		var dist_sq_b: float = offset_b.length_squared()
+		if dist_sq_b > reach_sq:
+			continue
+		if dist_sq_b > 1600.0 and _aim_dir.dot(offset_b / sqrt(dist_sq_b)) < min_dot:
+			continue
+		if bolt2d.has_method("deflect"):
+			var freshly_parried: bool = bool(bolt2d.call("deflect", _aim_dir, 3 if overdrive else 2, upg_aftershock, homing_val, upg_ricochet_plus_stacks * 2))
 			if freshly_parried:
 				_parry_combo += 1
 				add_overcharge(22.0)
-				recover_rally_health(5.5)
+				bank_rally_reserve(5.0 if upg_vampiric else 2.5)
 				restore_mp(23.0 if upg_vampiric else 15.0)
-				if upg_vampiric:
-					heal_direct(2.0)
 				if upg_gauntlet_aegis_counter:
-					_trigger_royal_aegis_counter(node2d.global_position)
+					_trigger_royal_aegis_counter(bolt2d.global_position)
 				if upg_mythic_chrono_parry:
-					_trigger_chrono_parry_burst(node2d.global_position)
+					_trigger_chrono_parry_burst(bolt2d.global_position)
 				GameFeel.play_parry(_parry_combo)
-				GameFeel.hit_stop(0.052, 0.04)
-				GameFeel.add_shake(0.26, 0.02, Color(0.28, 1.0, 0.88, 0.24))
-				GameFeel.spawn_burst(node2d.global_position, Color(0.3, 1.0, 0.88, 1.0), 18, 1.15, "star")
-				GameFeel.spawn_floating_text(node2d.global_position, "PARRY! x%d" % _parry_combo, Color(0.32, 1.0, 0.90, 1.0), 17)
-				parry_succeeded.emit(node2d.global_position, _parry_combo)
-		elif is_gauntlet and node2d.is_in_group("enemies") and node2d.has_method("take_kinetic_hit"):
-			var killed_g: bool = bool(node2d.call("take_kinetic_hit", 26.0 if overdrive else 19.0, _aim_dir * 580.0, 2, false))
-			notify_weapon_hit(node2d.global_position, 22.0, killed_g)
-			GameFeel.add_shake(0.14)
+				GameFeel.hit_stop(0.032, 0.18)
+				GameFeel.add_shake(0.24, 0.018, Color(0.28, 1.0, 0.88, 0.24))
+				GameFeel.spawn_burst(bolt2d.global_position, Color(0.3, 1.0, 0.88, 1.0), 14, 1.15, "star")
+				GameFeel.spawn_floating_text(bolt2d.global_position, "PARRY! x%d" % _parry_combo, Color(0.32, 1.0, 0.90, 1.0), 17)
+				parry_succeeded.emit(bolt2d.global_position, _parry_combo)
+
+	if is_gauntlet:
+		for en_node: Node in get_tree().get_nodes_in_group("enemies"):
+			if not is_instance_valid(en_node):
+				continue
+			var en2d: Node2D = en_node as Node2D
+			if en2d == null:
+				continue
+			var offset_e: Vector2 = en2d.global_position - global_position
+			var dist_sq_e: float = offset_e.length_squared()
+			if dist_sq_e > reach_sq:
+				continue
+			if dist_sq_e > 1600.0 and _aim_dir.dot(offset_e / sqrt(dist_sq_e)) < min_dot:
+				continue
+			if en2d.has_method("take_kinetic_hit"):
+				var killed_g: bool = bool(en2d.call("take_kinetic_hit", 26.0 if overdrive else 19.0, _aim_dir * 580.0, 2, false))
+				notify_weapon_hit(en2d.global_position, 22.0, killed_g)
+				GameFeel.add_shake(0.14)
 
 func _trigger_royal_aegis_counter(origin_pos: Vector2) -> void:
 	_invulnerable = true
@@ -916,8 +1021,7 @@ func _unleash_kinetic_nova() -> void:
 	_invulnerable = true
 	invuln_timer.start(maxf(invuln_timer.time_left, 0.75))
 
-	recover_rally_health(10.0)
-	heal_direct(4.0)
+	bank_rally_reserve(5.0)
 	restore_mp(35.0)
 	GameFeel.play_kinetic_nova()
 	GameFeel.hit_stop(0.085, 0.04)
@@ -987,7 +1091,7 @@ func _handle_dash_collision(col_info: KinematicCollision2D) -> void:
 		if collider != null and collider.has_method("trigger_bump"):
 			collider.call("trigger_bump", hit_pos)
 		add_overcharge(12.0)
-		recover_rally_health(3.5)
+		bank_rally_reserve(2.0)
 		restore_mp(18.0 if upg_shock_dash else 8.0)
 		GameFeel.play_dash(true)
 		GameFeel.add_shake(0.22, 0.016, Color(0.25, 0.95, 1.0, 0.18))
@@ -1052,22 +1156,9 @@ func take_damage(amount: float, hit_dir: Vector2) -> void:
 	health_changed.emit(current_hp, rally_hp, max_hp)
 
 func recover_rally_health(amount: float) -> float:
-	if _is_dead or rally_hp <= 0.05 or amount <= 0.0:
-		return 0.0
-	var healed: float = minf(rally_hp, amount)
-	rally_hp -= healed
-	current_hp = minf(max_hp, current_hp + healed)
-	total_hp_bounced_back += healed
-	_rally_hold_timer = maxf(_rally_hold_timer, 1.4)
-
-	if not is_critical_overdrive():
-		GameFeel.set_base_tint(Color(0.95, 0.97, 1.0, 1.0))
-	if healed >= 2.0:
-		GameFeel.play_rally_heal()
-		GameFeel.spawn_burst(global_position, Color(0.35, 1.0, 0.65, 1.0), 6, 0.65, "plus")
-		GameFeel.spawn_floating_text(global_position + Vector2(0.0, -24.0), "+%d RALLY" % int(round(healed)), Color(0.35, 1.0, 0.65, 1.0), 15)
-	health_changed.emit(current_hp, rally_hp, max_hp)
-	return healed
+	# Automatic Rally-to-HP healing is disabled; bank into Reserve for [R] Core Supplement instead.
+	bank_rally_reserve(amount * 0.5)
+	return 0.0
 
 func _update_rally_decay(delta: float) -> void:
 	if rally_hp <= 0.0:
@@ -1075,7 +1166,7 @@ func _update_rally_decay(delta: float) -> void:
 	if _rally_hold_timer > 0.0:
 		_rally_hold_timer -= delta
 		return
-	var decay_spd: float = 2.1 if upg_vampiric else 4.2
+	var decay_spd: float = 0.85 if upg_vampiric else 1.75
 	rally_hp = maxf(0.0, rally_hp - decay_spd * delta)
 	health_changed.emit(current_hp, rally_hp, max_hp)
 
@@ -1145,6 +1236,14 @@ func _draw() -> void:
 
 	if _phoenix_ready:
 		draw_arc(Vector2.ZERO, PLAYER_RADIUS + 4.0, _pulse_clock * 2.4, _pulse_clock * 2.4 + PI * 0.85, 10, Color(1.0, 0.68, 0.20, 0.72), 2.0, false)
+
+	if _supplement_cd > 0.0:
+		var supp_max: float = 1.6 if upg_vampiric else SUPPLEMENT_COOLDOWN
+		var supp_ratio: float = 1.0 - clampf(_supplement_cd / supp_max, 0.0, 1.0)
+		draw_arc(Vector2.ZERO, PLAYER_RADIUS + 9.0, PI * 0.5, PI * 0.5 + TAU * supp_ratio, 14, Color(0.28, 1.0, 0.72, 0.42), 2.0, false)
+	elif rally_hp >= 1.0 and current_hp < max_hp:
+		var r_pulse: float = 0.45 + 0.35 * sin(_pulse_clock * 7.5)
+		draw_arc(Vector2.ZERO, PLAYER_RADIUS + 9.0, 0.0, TAU, 16, Color(0.28, 1.0, 0.72, r_pulse), 2.0, false)
 
 	if overcharge >= MAX_OVERCHARGE:
 		var pulse_r: float = PLAYER_RADIUS + 11.0 + sin(_pulse_clock * 9.0) * 2.0

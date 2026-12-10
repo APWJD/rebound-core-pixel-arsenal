@@ -63,7 +63,8 @@ class MenuScanlineCanvas extends Control:
 @onready var char_section_label: Label = $MainMargin/MainVBox/CharSectionLabel
 @onready var char_row: HBoxContainer = $MainMargin/MainVBox/CharRow
 @onready var map_section_label: Label = $MainMargin/MainVBox/MapSectionLabel
-@onready var map_row: GridContainer = $MainMargin/MainVBox/MapRow
+@onready var map_scroll: ScrollContainer = $MainMargin/MainVBox/MapScroll
+@onready var map_row: GridContainer = $MainMargin/MainVBox/MapScroll/MapRow
 @onready var loadout_summary_label: Label = $MainMargin/MainVBox/LaunchRow/LoadoutSummaryLabel
 @onready var deploy_button: Button = $MainMargin/MainVBox/LaunchRow/DeployButton
 @onready var infinite_button: Button = $MainMargin/MainVBox/LaunchRow/InfiniteButton
@@ -88,7 +89,7 @@ func _ready() -> void:
 	GameFeel.infinite_wave_tempo_boost = 0.0
 	_selected_char_idx = clampi(GameData.selected_character_idx, 0, GameData.CHARACTERS.size() - 1)
 	_selected_level_idx = clampi(GameData.selected_level_idx, 0, GameData.LEVELS.size() - 1)
-	GameFeel.current_biome = _selected_level_idx
+	GameFeel.current_biome = int(GameData.LEVELS[_selected_level_idx].get("index", _selected_level_idx))
 
 	_backdrop = BackdropCanvas.new()
 	backdrop_holder.add_child(_backdrop)
@@ -309,9 +310,11 @@ func _select_character(idx: int) -> void:
 func _select_level(idx: int) -> void:
 	var clamped: int = clampi(idx, 0, GameData.LEVELS.size() - 1)
 	_selected_level_idx = clamped
-	GameFeel.current_biome = _selected_level_idx
+	GameFeel.current_biome = int(GameData.LEVELS[_selected_level_idx].get("index", _selected_level_idx))
 	GameFeel.play_menu_move()
 	_refresh_selection_visuals()
+	if _selected_level_idx >= 0 and _selected_level_idx < _map_panels.size() and is_instance_valid(map_scroll):
+		map_scroll.ensure_control_visible(_map_panels[_selected_level_idx])
 
 func _refresh_selection_visuals() -> void:
 	for i: int in range(_char_panels.size()):
@@ -350,7 +353,7 @@ func _refresh_selection_visuals() -> void:
 		mst.content_margin_top = 6.0
 		mst.content_margin_bottom = 6.0
 		_map_panels[j].add_theme_stylebox_override("panel", mst)
-		_map_buttons[j].text = "★ TARGET ★" if m_sel else "SECTOR 0%d" % (j + 1)
+		_map_buttons[j].text = "★ TARGET ★" if m_sel else "SECTOR %02d" % (j + 1)
 
 	var chosen_c: Dictionary = GameData.CHARACTERS[_selected_char_idx]
 	var chosen_m: Dictionary = GameData.LEVELS[_selected_level_idx]
@@ -392,7 +395,7 @@ func _refresh_selection_visuals() -> void:
 
 	var m_txt: String = "ON" if GameFeel.music_enabled else "OFF"
 	var crt_txt: String = "ON" if _crt_enabled else "OFF"
-	subtitle_label.text = "RAZOR CORE HP (-80%%)  •  ∞ INFINITE ABYSS & MYTHIC AUGMENTS  •  7 LEVEL SOUNDTRACKS   •   [M] MUSIC: %s   •   [F1] CRT: %s" % [m_txt, crt_txt]
+	subtitle_label.text = "[R] MANUAL CORE SUPPLEMENT  •  10x RAID BOSSES (+75%% BARRAGE)  •  PELLET BALL SMASHES ALL  •  [M] MUSIC: %s  •  [F1] CRT: %s" % [m_txt, crt_txt]
 	scanline_holder.visible = _crt_enabled
 
 func _process(delta: float) -> void:

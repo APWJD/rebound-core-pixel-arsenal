@@ -92,6 +92,8 @@ position = Vector2(0, 95)
 position = Vector2(0, -45)
 
 [node name="MainCamera" type="Camera2D" parent="."]
+position = Vector2(0, 95)
+zoom = Vector2(1.5, 1.5)
 
 [node name="WaveTimer" type="Timer" parent="."]
 wait_time = 1.6

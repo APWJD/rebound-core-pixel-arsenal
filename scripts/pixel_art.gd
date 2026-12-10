@@ -673,6 +673,48 @@ func get_pillar_tex(biome_idx: int) -> ImageTexture:
 				"M": Color(0.46, 0.18, 0.44, 1.0),
 				"D": Color(0.20, 0.07, 0.22, 1.0)
 			}
+		7:
+			pal = {
+				"W": Color(0.94, 1.0, 0.78, 1.0),
+				"C": Color(0.56, 1.0, 0.22, 1.0),
+				"M": Color(0.24, 0.46, 0.16, 1.0),
+				"D": Color(0.10, 0.22, 0.07, 1.0)
+			}
+		8:
+			pal = {
+				"W": Color(1.0, 0.92, 0.86, 1.0),
+				"C": Color(1.0, 0.28, 0.56, 1.0),
+				"M": Color(0.54, 0.24, 0.30, 1.0),
+				"D": Color(0.24, 0.08, 0.14, 1.0)
+			}
+		9:
+			pal = {
+				"W": Color(1.0, 0.98, 0.80, 1.0),
+				"C": Color(1.0, 0.68, 0.18, 1.0),
+				"M": Color(0.56, 0.30, 0.12, 1.0),
+				"D": Color(0.26, 0.11, 0.05, 1.0)
+			}
+		10:
+			pal = {
+				"W": Color(0.98, 0.96, 1.0, 1.0),
+				"C": Color(0.76, 0.62, 1.0, 1.0),
+				"M": Color(0.38, 0.34, 0.62, 1.0),
+				"D": Color(0.16, 0.14, 0.32, 1.0)
+			}
+		11:
+			pal = {
+				"W": Color(0.88, 1.0, 0.98, 1.0),
+				"C": Color(0.18, 0.96, 0.78, 1.0),
+				"M": Color(0.14, 0.44, 0.48, 1.0),
+				"D": Color(0.06, 0.20, 0.24, 1.0)
+			}
+		12:
+			pal = {
+				"W": Color(1.0, 0.96, 1.0, 1.0),
+				"C": Color(1.0, 0.36, 0.88, 1.0),
+				"M": Color(0.42, 0.20, 0.56, 1.0),
+				"D": Color(0.18, 0.08, 0.28, 1.0)
+			}
 
 	var rows: PackedStringArray = PackedStringArray([
 		"..MMMMMMMMMMMMMMMM..",
@@ -1701,6 +1743,256 @@ func get_enemy_frames(archetype: int) -> Array[ImageTexture]:
 				_build_texture("enemy_eclipse_boss_0", e_boss0, pal21, 3, true),
 				_build_texture("enemy_eclipse_boss_1", e_boss1, pal21, 3, true)
 			]
+		22:
+			var pal22: Dictionary = {
+				"W": Color(1.0, 1.0, 1.0, 1.0),
+				"C": Color(0.22, 0.96, 1.0, 1.0),
+				"M": Color(1.0, 0.24, 0.76, 1.0),
+				"G": Color(1.0, 0.90, 0.28, 1.0),
+				"B": Color(0.16, 0.44, 0.88, 1.0),
+				"D": Color(0.06, 0.08, 0.18, 1.0)
+			}
+			var c_boss0: PackedStringArray = PackedStringArray([
+				"..CC....MM........MM....CC..",
+				".CWWC..CMMC..GG..CMMC..CWWC.",
+				"CCWWCCCMWWMCGWWGCMWWMCCCWWCC",
+				".CCCCBBDMMMMCCCCMMMMDBBCCCC.",
+				"..BBBDDDCCCCCCCCCCCCDDDBBB..",
+				".CBBBDDCWWWWWWWWWWWWCDDBBBC.",
+				"CCWWBBDCCWMMMMMMMMWCCDBBWWCC",
+				"CCWWBBDDCCCCCCCCCCCCDDBBWWCC",
+				".CCCCBBGGCCCCGGCCCCGGBBCCCC.",
+				"..BBBBGGCCWWGGGGWWCCGGBBBB..",
+				"..BBBBGGCCWWGWWGWWCCGGBBBB..",
+				"..BBBBGGCCWWGGGGWWCCGGBBBB..",
+				"...DDDDBBCCCCCCCCCCBBDDDD...",
+				"....DDDBBBBMMMMMMBBBBDDD....",
+				"...CC..DDD..DDDD..DDD..CC...",
+				"..CC........C..C........CC.."
+			])
+			var c_boss1: PackedStringArray = PackedStringArray([
+				".CWWC...MM........MM...CWWC.",
+				"CCWWCC.CMMC..GG..CMMC.CCWWCC",
+				".CCCCBCMWWMCGWWGCMWWMCBCCCC.",
+				"..BBBBBDMMMMCCCCMMMMDBBBBB..",
+				".CBBBDDDCCCCCCCCCCCCDDDBBBC.",
+				"CCWWBDDCWWWWWWWWWWWWCDDBWWCC",
+				"CCWWBBDCCWGGGGGGGGWCCDBBWWCC",
+				".CCCCBDDCCCCCCCCCCCCDDBCCCC.",
+				"..BBBBGGGCCCCMMCCCCGGGBBBB..",
+				"..BBBBGGCCWWMMMMWWCCGGBBBB..",
+				".CBBBBGGCCWWMCCMWWCCGGBBBBC.",
+				"..BBBBGGCCWWMMMMWWCCGGBBBB..",
+				"...DDDDBBCCCCCCCCCCBBDDDD...",
+				"....DDDBBBBCCCCCCBBBBDDD....",
+				"..CC...DDD..DDDD..DDD...CC..",
+				"...CC.......M..M.......CC..."
+			])
+			return [
+				_build_texture("enemy_cyber_boss_0", c_boss0, pal22, 3, true),
+				_build_texture("enemy_cyber_boss_1", c_boss1, pal22, 3, true)
+			]
+		23:
+			var pal23: Dictionary = {
+				"W": Color(1.0, 1.0, 1.0, 1.0),
+				"G": Color(1.0, 0.90, 0.32, 1.0),
+				"C": Color(0.24, 0.98, 1.0, 1.0),
+				"M": Color(1.0, 0.22, 0.72, 1.0),
+				"R": Color(1.0, 0.18, 0.34, 1.0),
+				"V": Color(0.52, 0.16, 0.94, 1.0),
+				"D": Color(0.06, 0.02, 0.12, 1.0)
+			}
+			var o_boss0: PackedStringArray = PackedStringArray([
+				".............GGWWGG.............",
+				"..CC........GWWMMWWG........CC..",
+				".CWWCC.....GWMDDDDMWG.....CCWWC.",
+				"CCWWMMCC..GWMDWRRWDMWG..CCMMWWCC",
+				"CWMMVVMMCGWMDWRWWRWDMWGCMMVVMMWC",
+				".CMVVVVMGGMMDWWRRWWDMMGGMVVVVMC.",
+				"..CCVVVVGGGGGMMMMMMGGGGGVVVVCC..",
+				"....GGVVVGGGGCCCCCCGGGGVVVGG....",
+				".GGG..GGGGCCWWWWWWWWCCGGGG..GGG.",
+				"GWWWG.GGCCWWWWMMMMWWWWCCGG.GWWWG",
+				"GWMMWGGGCWWWMMRRRRMMWWWCGGGWMMWG",
+				"CCMMVVGGCWWMMRWDDWRMMWWCGGVVMMCC",
+				"CCMMVVGGCWWMMRWDDWRMMWWCGGVVMMCC",
+				"GWMMWGGGCWWWMMRRRRMMWWWCGGGWMMWG",
+				"GWWWG.GGCCWWWWMMMMWWWWCCGG.GWWWG",
+				".GGG..GGGGCCWWWWWWWWCCGGGG..GGG.",
+				"....CCVVVGGGGCCCCCCGGGGVVVCC....",
+				"..CCWWVVVVGGGGMMMMGGGGVVVVWWCC..",
+				".CWWMMVVV..GGGVVVVGGG..VVVMMWWC.",
+				"CCWWMVCC....GGVDDVGG....CCVMWWCC",
+				".CCC........CGWDDWGC........CCC.",
+				".............GWWWWG............."
+			])
+			var o_boss1: PackedStringArray = PackedStringArray([
+				"............GGWWWWGG............",
+				"CCWWCC......GWMMMMWG......CCWWCC",
+				"CWWMMCC....GWMDDDDMWG....CCMMWWC",
+				".CMMVVCC..GWMDWCCWDMWG..CCVVMMC.",
+				"..CVVVVMCGWMDWCWWCWDMWGCMVVVVC..",
+				"...CCVVVGGMMDWWCCWWDMMGGVVVCC...",
+				".GG..VVVGGGGGCCCCCCGGGGGVVV..GG.",
+				"GWWG..GGGGGGMMMMMMMMGGGGGG..GWWG",
+				"GWWWG.GGGGCCWWWWWWWWCCGGGG.GWWWG",
+				"CCMMGGGGCCWWWWGGGGWWWWCCGGGGMMCC",
+				".CMMVVGGCWWWGGCRRCGGWWWCGGVVMMC.",
+				"..CCVVGGCWWGCRWDDWRCGWWCGGVVCC..",
+				"..CCVVGGCWWGCRWDDWRCGWWCGGVVCC..",
+				".CMMVVGGCWWWGGCRRCGGWWWCGGVVMMC.",
+				"CCMMGGGGCCWWWWGGGGWWWWCCGGGGMMCC",
+				"GWWWG.GGGGCCWWWWWWWWCCGGGG.GWWWG",
+				"GWWG..GGGGGGMMMMMMMMGGGGGG..GWWG",
+				".CC..VVVGGGGGGGGGGGGGGGGVVV..CC.",
+				"CCWWMMVVV..GGGMMMMGGG..VVVMMWWCC",
+				".CWWMMCC....GGVDDVGG....CCMMWWC.",
+				"..CCCC......CGWWWWGC......CCCC..",
+				"............GGWWWWGG............"
+			])
+			return [
+				_build_texture("enemy_oblivion_boss_0", o_boss0, pal23, 3, true),
+				_build_texture("enemy_oblivion_boss_1", o_boss1, pal23, 3, true)
+			]
+		24:
+			var pal24: Dictionary = {
+				"W": Color(1.0, 1.0, 1.0, 1.0),
+				"L": Color(0.62, 1.0, 0.22, 1.0),
+				"G": Color(0.22, 0.78, 0.26, 1.0),
+				"D": Color(0.08, 0.26, 0.12, 1.0),
+				"P": Color(0.76, 0.28, 0.92, 1.0),
+				"Y": Color(1.0, 0.92, 0.24, 1.0)
+			}
+			var h_boss0: PackedStringArray = PackedStringArray([
+				"..LL....LL........LL....LL..",
+				".LWWL..LGGLL....LLGGL..LWWL.",
+				"LGGYYLLGGGGGG..GGGGGGLYYGGL.",
+				"LGDDYYGGGGLLGGGGLLGGGGYYDDGL",
+				".GGGGGGG..GLLLLLLG..GGGGGGG.",
+				"...GGGG..GLWWWWWWLG..GGGG...",
+				"....GGG.GLWWPPPPWWLG.GGG....",
+				"..LLGGGGGLWPYYYYPWLG.GGGLL..",
+				".LWWGGGGGGWPYDDYPWGGGGGGWWL.",
+				".LGGGGDDGGWWPPPPWWGGDDGGGGL.",
+				"..GGGDDDDGLLLLLLLLGDDDDGGG..",
+				"...GGDDDDGGGGGGGGGGDDDDGG...",
+				"..LLGGDDDDDDDDDDDDDDDDGGLL..",
+				"..LWWGG..GGDDDDDDGG..GGWWL..",
+				"...LLL....LL....LL....LLL..."
+			])
+			var h_boss1: PackedStringArray = PackedStringArray([
+				".LLL....LL........LL....LLL.",
+				"LWWGL..LGGLL....LLGGL..LGWWL",
+				"LGGYYLLGGGGGG..GGGGGGLYYGGL.",
+				".GDDYYGGGGLLGGGGLLGGGGYYDDG.",
+				"..GGGGGG..GLLLLLLG..GGGGGG..",
+				"...GGGG..GLWWWWWWLG..GGGG...",
+				"..LLGGG.GLWWPPPPWWLG.GGGLL..",
+				".LWWGGGGGLWPYYYYPWLGGGGGWWL.",
+				".LGGGGGGGGWPYWWYPWGGGGGGGGL.",
+				"..GGGDDDGGWWPPPPWWGGDDDGGG..",
+				"...GGDDDDGLLLLLLLLGDDDDGG...",
+				"...GGGDDDDGGGGGGGGDDDDGGG...",
+				"...LLGGDDDDDDDDDDDDDDGGLL...",
+				"....LLL..GGDDDDDDGG..LLL....",
+				"..........LL....LL.........."
+			])
+			return [
+				_build_texture("enemy_hydra_boss_0", h_boss0, pal24, 3, true),
+				_build_texture("enemy_hydra_boss_1", h_boss1, pal24, 3, true)
+			]
+		25:
+			var pal25: Dictionary = {
+				"W": Color(1.0, 1.0, 1.0, 1.0),
+				"Y": Color(1.0, 0.92, 0.28, 1.0),
+				"O": Color(1.0, 0.56, 0.14, 1.0),
+				"R": Color(0.96, 0.22, 0.24, 1.0),
+				"D": Color(0.32, 0.08, 0.08, 1.0),
+				"C": Color(0.36, 0.96, 1.0, 1.0)
+			}
+			var p_boss0: PackedStringArray = PackedStringArray([
+				"YY..........YYYY..........YY",
+				"WYY........YYWWYY........YYW",
+				"OWYY..RR..YYWWWWYY..RR..YYWO",
+				"ROWYYRYYR.YWWCCWWY.RYYRYYWOR",
+				".ROWWYYYYYYWCCCCWYYYYYYWWOR.",
+				"..ROOWWYYYYYYYYYYYYYYWWOOR..",
+				"...RROOWWWYYYYYYYYWWWOORR...",
+				"....RRROOWWWWWWWWWWOORRR....",
+				".....DDRROOWYYYYWOORRDD.....",
+				"......DDDRROYYYYOORRDDD.....",
+				".....RROO..OYYYYO..OORR.....",
+				"....RYYO....YYYY....OYYR....",
+				"...RYWO.....YWWY.....OWYR...",
+				"....RR.......YY.......RR...."
+			])
+			var p_boss1: PackedStringArray = PackedStringArray([
+				"............YYYY............",
+				"...........YYWWYY...........",
+				"..YY..RR..YYWWWWYY..RR..YY..",
+				".YWYYRYYR.YWWCCWWY.RYYRYYWY.",
+				"OYWWYYYYYYYWCCCCWYYYYYYYWYYO",
+				"ROOWWWYYYYYYYYYYYYYYYYWWWOOR",
+				".RROOOWWWWYYYYYYYYWWWWOOORR.",
+				"..RRROOOOWWWWWWWWWWOOOORRR..",
+				"...DDDRROOWYYYYYYWOORRDD....",
+				".....DDDRROOYYYYOORRDDD.....",
+				"....RYYOO..OYYYYO..OOYYR....",
+				"...RYWOO....YYYY....OOWYR...",
+				"..RR........YWWY........RR..",
+				".............YY............."
+			])
+			return [
+				_build_texture("enemy_phoenix_boss_0", p_boss0, pal25, 3, true),
+				_build_texture("enemy_phoenix_boss_1", p_boss1, pal25, 3, true)
+			]
+		26:
+			var pal26: Dictionary = {
+				"W": Color(1.0, 1.0, 1.0, 1.0),
+				"C": Color(0.22, 1.0, 0.86, 1.0),
+				"T": Color(0.12, 0.62, 0.68, 1.0),
+				"B": Color(0.10, 0.30, 0.48, 1.0),
+				"D": Color(0.05, 0.12, 0.24, 1.0),
+				"M": Color(0.96, 0.30, 0.78, 1.0)
+			}
+			var k_boss0: PackedStringArray = PackedStringArray([
+				"........CCCCWWWWCCCC........",
+				"......CCTTTTTTTTTTTTCC......",
+				"....CCTTTBBBBBBBBBBTTTCC....",
+				"...CCTTBBBBCCCCCCBBBBTTCC...",
+				"..CCTTBBBCCWWWWWWCCBBBTTCC..",
+				"..CTTTBBCCWWMMMMWWCCBBTTTC..",
+				"..CTTTBBCCWMWDDWMWCCBBTTTC..",
+				"...CTTBBBCCWWMMWWCCBBBTTC...",
+				"..CCDDDDTTTTTTTTTTTTDDDDCC..",
+				".CCWTTTDDDDDDDDDDDDDDTTTWC..",
+				"CCWWTT..CC..TTTT..CC..TTWWCC",
+				"CTTTT..CC...TTTT...CC..TTTTC",
+				".CC...CC....CCCC....CC...CC.",
+				".....CC.....CWWC.....CC.....",
+				"....CC.......CC.......CC...."
+			])
+			var k_boss1: PackedStringArray = PackedStringArray([
+				"........CCCCWWWWCCCC........",
+				"......CCTTTTTTTTTTTTCC......",
+				"....CCTTTBBBBBBBBBBTTTCC....",
+				"...CCTTBBBBCCCCCCBBBBTTCC...",
+				"..CCTTBBBCCWWWWWWCCBBBTTCC..",
+				"..CTTTBBCCWWMMMMWWCCBBTTTC..",
+				"..CTTTBBCCWMWWWMWWCCBBTTTC..",
+				"...CTTBBBCCWWMMWWCCBBBTTC...",
+				"..CCDDDDTTTTTTTTTTTTDDDDCC..",
+				"CCWWTTTDDDDDDDDDDDDDDTTTWWCC",
+				"CTTT..CCCC..TTTT..CCCC..TTTC",
+				".CC..CC.....TTTT.....CC..CC.",
+				"....CC......CCCC......CC....",
+				"...CC.......CWWC.......CC...",
+				".............CC............."
+			])
+			return [
+				_build_texture("enemy_kraken_boss_0", k_boss0, pal26, 3, true),
+				_build_texture("enemy_kraken_boss_1", k_boss1, pal26, 3, true)
+			]
 		_:
 			var pal_b: Dictionary = {
 				"W": Color(1.0, 1.0, 1.0, 1.0),
@@ -2135,6 +2427,24 @@ func get_brazier_frames_for_biome(biome_idx: int) -> Array[ImageTexture]:
 		6:
 			flame_hi = Color(1.0, 0.48, 0.90, 1.0)
 			flame_mid = Color(0.68, 0.18, 0.92, 1.0)
+		7:
+			flame_hi = Color(0.72, 1.0, 0.26, 1.0)
+			flame_mid = Color(0.28, 0.82, 0.14, 1.0)
+		8:
+			flame_hi = Color(1.0, 0.82, 0.34, 1.0)
+			flame_mid = Color(1.0, 0.24, 0.52, 1.0)
+		9:
+			flame_hi = Color(1.0, 0.94, 0.38, 1.0)
+			flame_mid = Color(1.0, 0.56, 0.12, 1.0)
+		10:
+			flame_hi = Color(0.90, 0.82, 1.0, 1.0)
+			flame_mid = Color(0.58, 0.44, 0.98, 1.0)
+		11:
+			flame_hi = Color(0.46, 1.0, 0.90, 1.0)
+			flame_mid = Color(0.12, 0.68, 0.78, 1.0)
+		12:
+			flame_hi = Color(1.0, 0.52, 0.94, 1.0)
+			flame_mid = Color(0.36, 0.88, 1.0, 1.0)
 
 	var pal: Dictionary = {
 		"W": Color(1.0, 1.0, 1.0, 1.0),
@@ -2241,6 +2551,54 @@ func get_arena_floor_texture_for_biome(width_px: int, height_px: int, biome_idx:
 			col_rune = Color(0.72, 0.24, 0.58, 1.0)
 			col_warn_a = Color(0.38, 0.12, 0.28, 1.0)
 			col_warn_b = Color(0.07, 0.03, 0.09, 1.0)
+		7:
+			col_bg = Color(0.052, 0.095, 0.042, 1.0)
+			col_hi = Color(0.086, 0.155, 0.068, 1.0)
+			col_seam = Color(0.028, 0.056, 0.022, 1.0)
+			col_rivet = Color(0.28, 0.52, 0.14, 1.0)
+			col_rune = Color(0.42, 0.68, 0.16, 1.0)
+			col_warn_a = Color(0.24, 0.36, 0.08, 1.0)
+			col_warn_b = Color(0.05, 0.09, 0.03, 1.0)
+		8:
+			col_bg = Color(0.098, 0.042, 0.068, 1.0)
+			col_hi = Color(0.156, 0.068, 0.108, 1.0)
+			col_seam = Color(0.054, 0.022, 0.038, 1.0)
+			col_rivet = Color(0.52, 0.22, 0.34, 1.0)
+			col_rune = Color(0.68, 0.24, 0.42, 1.0)
+			col_warn_a = Color(0.36, 0.14, 0.20, 1.0)
+			col_warn_b = Color(0.08, 0.03, 0.05, 1.0)
+		9:
+			col_bg = Color(0.115, 0.064, 0.032, 1.0)
+			col_hi = Color(0.178, 0.104, 0.052, 1.0)
+			col_seam = Color(0.068, 0.034, 0.016, 1.0)
+			col_rivet = Color(0.56, 0.34, 0.12, 1.0)
+			col_rune = Color(0.72, 0.44, 0.12, 1.0)
+			col_warn_a = Color(0.40, 0.22, 0.06, 1.0)
+			col_warn_b = Color(0.09, 0.05, 0.02, 1.0)
+		10:
+			col_bg = Color(0.068, 0.058, 0.128, 1.0)
+			col_hi = Color(0.112, 0.096, 0.196, 1.0)
+			col_seam = Color(0.038, 0.032, 0.078, 1.0)
+			col_rivet = Color(0.36, 0.30, 0.58, 1.0)
+			col_rune = Color(0.48, 0.38, 0.74, 1.0)
+			col_warn_a = Color(0.24, 0.20, 0.38, 1.0)
+			col_warn_b = Color(0.06, 0.05, 0.11, 1.0)
+		11:
+			col_bg = Color(0.032, 0.088, 0.112, 1.0)
+			col_hi = Color(0.056, 0.142, 0.176, 1.0)
+			col_seam = Color(0.018, 0.052, 0.068, 1.0)
+			col_rivet = Color(0.14, 0.44, 0.48, 1.0)
+			col_rune = Color(0.16, 0.58, 0.58, 1.0)
+			col_warn_a = Color(0.10, 0.28, 0.30, 1.0)
+			col_warn_b = Color(0.03, 0.07, 0.09, 1.0)
+		12:
+			col_bg = Color(0.078, 0.038, 0.115, 1.0)
+			col_hi = Color(0.132, 0.064, 0.185, 1.0)
+			col_seam = Color(0.042, 0.020, 0.068, 1.0)
+			col_rivet = Color(0.48, 0.22, 0.58, 1.0)
+			col_rune = Color(0.68, 0.26, 0.72, 1.0)
+			col_warn_a = Color(0.34, 0.12, 0.38, 1.0)
+			col_warn_b = Color(0.06, 0.03, 0.10, 1.0)
 
 	var cx: int = lw / 2
 	var cy: int = lh / 2
@@ -2289,11 +2647,13 @@ func get_arena_floor_texture_for_biome(width_px: int, height_px: int, biome_idx:
 	_cache[key] = tex
 	return tex
 
-func get_map_preview_tex(biome_idx: int) -> ImageTexture:
-	var key: String = "map_prev_%d" % biome_idx
+func get_map_preview_tex(level_idx: int) -> ImageTexture:
+	var key: String = "map_prev_%d" % level_idx
 	if _cache.has(key):
 		return _cache[key] as ImageTexture
 
+	var level_dict: Dictionary = GameData.LEVELS[clampi(level_idx, 0, GameData.LEVELS.size() - 1)]
+	var biome_idx: int = int(level_dict.get("index", level_idx))
 	var w: int = 116
 	var h: int = 60
 	var img: Image = Image.create(w, h, false, Image.FORMAT_RGBA8)
@@ -2321,6 +2681,30 @@ func get_map_preview_tex(biome_idx: int) -> ImageTexture:
 			bg = Color(0.14, 0.10, 0.05, 1.0)
 			border = Color(1.0, 0.84, 0.24, 1.0)
 			haz_col = Color(1.0, 0.68, 0.20, 1.0)
+		7:
+			bg = Color(0.06, 0.14, 0.04, 1.0)
+			border = Color(0.56, 1.0, 0.22, 1.0)
+			haz_col = Color(0.68, 1.0, 0.24, 1.0)
+		8:
+			bg = Color(0.15, 0.05, 0.09, 1.0)
+			border = Color(1.0, 0.28, 0.56, 1.0)
+			haz_col = Color(1.0, 0.80, 0.30, 1.0)
+		9:
+			bg = Color(0.16, 0.08, 0.03, 1.0)
+			border = Color(1.0, 0.68, 0.18, 1.0)
+			haz_col = Color(1.0, 0.48, 0.14, 1.0)
+		10:
+			bg = Color(0.08, 0.07, 0.17, 1.0)
+			border = Color(0.76, 0.62, 1.0, 1.0)
+			haz_col = Color(0.62, 0.96, 1.0, 1.0)
+		11:
+			bg = Color(0.04, 0.12, 0.16, 1.0)
+			border = Color(0.18, 0.96, 0.78, 1.0)
+			haz_col = Color(0.34, 1.0, 0.88, 1.0)
+		12:
+			bg = Color(0.12, 0.04, 0.16, 1.0)
+			border = Color(1.0, 0.36, 0.88, 1.0)
+			haz_col = Color(0.42, 0.96, 1.0, 1.0)
 
 	img.fill(bg)
 	for x: int in range(w):
@@ -2330,7 +2714,6 @@ func get_map_preview_tex(biome_idx: int) -> ImageTexture:
 			elif x % 12 == 0 or y % 12 == 0:
 				img.set_pixel(x, y, bg.lightened(0.10))
 
-	var level_dict: Dictionary = GameData.LEVELS[clampi(biome_idx, 0, GameData.LEVELS.size() - 1)]
 	var hazards: Array = level_dict.get("hazards", [])
 	for hz_raw: Variant in hazards:
 		var hz: Dictionary = hz_raw as Dictionary

@@ -56,10 +56,16 @@ alignment = 1
 
 [node name="MapSectionLabel" type="Label" parent="MainMargin/MainVBox"]
 layout_mode = 2
-text = "2. CHOOSE CAMPAIGN SECTOR OR LAUNCH ∞ INFINITE ABYSS   [Q / E  OR  KEY I]"
+text = "2. CHOOSE CAMPAIGN SECTOR (12 SECTORS — SCROLL OR Q / E / W / S) OR LAUNCH ∞ INFINITE ABYSS [KEY I]"
 horizontal_alignment = 1
 
-[node name="MapRow" type="GridContainer" parent="MainMargin/MainVBox"]
+[node name="MapScroll" type="ScrollContainer" parent="MainMargin/MainVBox"]
+custom_minimum_size = Vector2(1228, 238)
+layout_mode = 2
+size_flags_horizontal = 4
+horizontal_scroll_mode = 0
+
+[node name="MapRow" type="GridContainer" parent="MainMargin/MainVBox/MapScroll"]
 layout_mode = 2
 size_flags_horizontal = 4
 columns = 3
@@ -85,7 +91,7 @@ text = "∞ INFINITE MODE [KEY I]"
 
 [node name="FooterHintLabel" type="Label" parent="MainMargin/MainVBox"]
 layout_mode = 2
-text = "[WASD] Move  •  [LMB/J] Fire (MP) & Parry (+MP)  •  [Space/RMB] Wall Dash  •  [Shift/E] Recall  •  [Q/F] Nova  •  Infinite Mode: Escalating Foes, Bosses & Ball Hurt!"
+text = "[WASD] Move  •  [LMB/J] Fire & Parry  •  [Space/RMB] Wall Dash  •  [R] Core Supplement Skill (MP)  •  [Shift/E] Recall  •  [Q/F] Nova  •  Pellet Ball Hurts Enemies & You!"
 horizontal_alignment = 1
 
 [node name="ScanlineHolder" type="Control" parent="."]

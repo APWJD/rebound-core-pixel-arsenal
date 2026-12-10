@@ -4,7 +4,15 @@ const ARENA_HALF_W: float = 580.0
 const ARENA_HALF_H: float = 300.0
 const WALL_THICKNESS: float = 40.0
 const COMBO_DECAY_SECONDS: float = 3.6
-const BOSS_IDS: Array[int] = [6, 16, 17, 18, 19, 20, 21]
+const MAX_ACTIVE_BOLTS: int = 120
+const MAX_SUB_ORBS: int = 4
+const CAMERA_BASE_ZOOM: float = 1.50
+const CAMERA_FOLLOW_SPEED: float = 10.5
+const CAMERA_AIM_LEAD: float = 26.0
+const CAMERA_VEL_LEAD: float = 0.055
+const CAMERA_ARENA_MARGIN_X: float = 76.0
+const CAMERA_ARENA_MARGIN_Y: float = 96.0
+const BOSS_IDS: Array[int] = [6, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]
 
 class ArenaPillar extends StaticBody2D:
 	var biome_idx: int = 0
@@ -33,6 +41,7 @@ class ArenaHazardZone extends Node2D:
 	var radius: float = 60.0
 	var _clock: float = 0.0
 	var _tick_cd: float = 0.25
+	var _redraw_cd: float = 0.0
 	var _orb_cds: Dictionary = {}
 
 	func _physics_process(delta: float) -> void:
@@ -46,6 +55,8 @@ class ArenaHazardZone extends Node2D:
 				_tick_cd = 0.36
 				for en: Node in get_tree().get_nodes_in_group("enemies"):
 					if is_instance_valid(en):
+						if en.has_method("is_boss_archetype") and bool(en.call("is_boss_archetype")):
+							continue
 						var en2d: Node2D = en as Node2D
 						if en2d.global_position.distance_to(global_position) <= radius and en.has_method("take_kinetic_hit"):
 							var push: Vector2 = (en2d.global_position - global_position).normalized() * 110.0
@@ -92,6 +103,8 @@ class ArenaHazardZone extends Node2D:
 				_tick_cd = 0.38
 				for en: Node in get_tree().get_nodes_in_group("enemies"):
 					if is_instance_valid(en):
+						if en.has_method("is_boss_archetype") and bool(en.call("is_boss_archetype")):
+							continue
 						var en2d: Node2D = en as Node2D
 						if en2d.global_position.distance_to(global_position) <= radius and en.has_method("take_kinetic_hit"):
 							var zap_push: Vector2 = (en2d.global_position - global_position).normalized() * 95.0
@@ -121,6 +134,8 @@ class ArenaHazardZone extends Node2D:
 		elif hazard_kind == "void":
 			for en: Node in get_tree().get_nodes_in_group("enemies"):
 				if is_instance_valid(en):
+					if en.has_method("is_boss_archetype") and bool(en.call("is_boss_archetype")):
+						continue
 					var en2d: Node2D = en as Node2D
 					var d_en: float = en2d.global_position.distance_to(global_position)
 					if d_en > 10.0 and d_en <= radius * 1.65:
@@ -136,7 +151,60 @@ class ArenaHazardZone extends Node2D:
 						if p_node.has_method("restore_mp"):
 							p_node.call("restore_mp", 10.0 * delta)
 
-		queue_redraw()
+		elif hazard_kind == "acid":
+			_tick_cd -= delta
+			if _tick_cd <= 0.0:
+				_tick_cd = 0.38
+				for en: Node in get_tree().get_nodes_in_group("enemies"):
+					if is_instance_valid(en):
+						if en.has_method("is_boss_archetype") and bool(en.call("is_boss_archetype")):
+							continue
+						var en2d: Node2D = en as Node2D
+						if en2d.global_position.distance_to(global_position) <= radius and en.has_method("take_kinetic_hit"):
+							if en.has_method("apply_slow"):
+								en.call("apply_slow", 0.65)
+							var a_push: Vector2 = (en2d.global_position - global_position).normalized() * 85.0
+							en.call("take_kinetic_hit", 7.5, a_push, 2, true)
+				for p_node: Node in get_tree().get_nodes_in_group("player"):
+					if is_instance_valid(p_node):
+						var p2d: Node2D = p_node as Node2D
+						if p2d.global_position.distance_to(global_position) <= radius - 6.0 and p_node.has_method("apply_hazard_burn"):
+							p_node.call("apply_hazard_burn", 2.5)
+			for orb_n: Node in get_tree().get_nodes_in_group("kinetic_orb"):
+				if is_instance_valid(orb_n):
+					var oid_a: int = orb_n.get_instance_id()
+					if float(_orb_cds.get(oid_a, 0.0)) <= 0.0:
+						var oa2d: Node2D = orb_n as Node2D
+						if oa2d.global_position.distance_to(global_position) <= radius and orb_n.has_method("repulse_smash"):
+							_orb_cds[oid_a] = 0.95
+							var av: Vector2 = orb_n.get("velocity")
+							orb_n.call("repulse_smash", av.normalized() if av.length_squared() > 1.0 else Vector2.UP, 1)
+							GameFeel.spawn_burst(oa2d.global_position, Color(0.56, 1.0, 0.22, 1.0), 10, 0.9, "star")
+
+		elif hazard_kind == "chrono":
+			for p_node: Node in get_tree().get_nodes_in_group("player"):
+				if is_instance_valid(p_node):
+					var p2d: Node2D = p_node as Node2D
+					if p2d.global_position.distance_to(global_position) <= radius * 1.15:
+						if p_node.has_method("reduce_weapon_cooldown"):
+							p_node.call("reduce_weapon_cooldown", 0.34 * delta)
+						if p_node.has_method("restore_mp"):
+							p_node.call("restore_mp", 15.0 * delta)
+			for orb_n: Node in get_tree().get_nodes_in_group("kinetic_orb"):
+				if is_instance_valid(orb_n):
+					var oid_c: int = orb_n.get_instance_id()
+					if float(_orb_cds.get(oid_c, 0.0)) <= 0.0:
+						var oc2d: Node2D = orb_n as Node2D
+						if oc2d.global_position.distance_to(global_position) <= radius:
+							_orb_cds[oid_c] = 0.80
+							var cv: Vector2 = orb_n.get("velocity")
+							if cv.length_squared() > 1.0:
+								orb_n.set("velocity", cv.normalized() * minf(cv.length() * 1.16, 1560.0))
+
+		_redraw_cd -= delta
+		if _redraw_cd <= 0.0:
+			_redraw_cd = 0.033
+			queue_redraw()
 
 	func _draw() -> void:
 		var pulse: float = 0.5 + 0.5 * sin(_clock * 5.5)
@@ -162,6 +230,19 @@ class ArenaHazardZone extends Node2D:
 			var p2: Vector2 = Vector2.from_angle(ang_a + PI * 0.5) * (radius * 0.72)
 			draw_line(-p1, p1, Color(0.75, 1.0, 0.92, 0.50), 2.0)
 			draw_line(-p2, p2, Color(0.75, 1.0, 0.92, 0.50), 2.0)
+		elif hazard_kind == "acid":
+			draw_circle(Vector2.ZERO, radius, Color(0.08, 0.26, 0.04, 0.76))
+			draw_circle(Vector2.ZERO, radius * (0.66 + 0.08 * pulse), Color(0.46, 0.96, 0.16, 0.42))
+			draw_circle(Vector2.ZERO, radius * (0.32 + 0.10 * pulse), Color(0.82, 1.0, 0.34, 0.48))
+			draw_arc(Vector2.ZERO, radius, 0.0, TAU, 24, Color(0.58, 1.0, 0.22, 0.88), 3.0, false)
+		elif hazard_kind == "chrono":
+			draw_circle(Vector2.ZERO, radius, Color(0.24, 0.05, 0.14, 0.70))
+			var hand_a: float = _clock * 4.6
+			var hand_b: float = -_clock * 1.8
+			draw_arc(Vector2.ZERO, radius * 0.68, 0.0, TAU, 20, Color(1.0, 0.82, 0.28, 0.48 + 0.16 * pulse), 2.0, false)
+			draw_line(Vector2.ZERO, Vector2.from_angle(hand_a) * (radius * 0.72), Color(1.0, 0.92, 0.42, 0.82), 2.5)
+			draw_line(Vector2.ZERO, Vector2.from_angle(hand_b) * (radius * 0.48), Color(1.0, 0.34, 0.62, 0.85), 2.5)
+			draw_arc(Vector2.ZERO, radius, 0.0, TAU, 24, Color(1.0, 0.32, 0.58, 0.88), 3.0, false)
 		else:
 			draw_circle(Vector2.ZERO, radius, Color(0.16, 0.05, 0.28, 0.76))
 			var r_in: float = fmod(_clock * 28.0, radius)
@@ -220,13 +301,18 @@ var _obstacle_points: Array[Vector2] = []
 
 var _is_infinite: bool = false
 var _enemy_attack_mult: float = 1.0
+var _enemy_hp_mult: float = 1.0
 var _current_ball_hurt: float = 5.0
 var _pending_spawns: Array[int] = []
+var _pending_minions: int = 0
 var _reinforce_timer: float = 0.0
+var _wave_transitioning: bool = false
 
 var _brazier_sprites: Array[Sprite2D] = []
 var _brazier_frames: Array[ImageTexture] = []
 var _decor_clock: float = 0.0
+var _arena_redraw_cd: float = 0.0
+var _camera_pos: Vector2 = Vector2.ZERO
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -261,6 +347,7 @@ func _ready() -> void:
 
 	main_camera.position = Vector2.ZERO
 	main_camera.enabled = true
+	GameFeel.base_camera_zoom = CAMERA_BASE_ZOOM
 
 	_setup_arena_walls()
 	_connect_core_signals()
@@ -347,6 +434,9 @@ func _rebuild_sector_layout(level_dict: Dictionary) -> void:
 		hz.radius = float(hz_dict.get("radius", 60.0))
 		hz.hazard_kind = str(hz_dict.get("kind", "lava"))
 		hazard_container.add_child(hz)
+
+	_arena_redraw_cd = 0.0
+	queue_redraw()
 
 func _connect_if_needed(source: Object, sig_name: StringName, handler: Callable) -> void:
 	if source != null and source.has_signal(sig_name) and not source.is_connected(sig_name, handler):
@@ -435,9 +525,12 @@ func _start_new_run() -> void:
 
 	_is_infinite = GameData.infinite_mode
 	_enemy_attack_mult = 1.0
+	_enemy_hp_mult = 1.0
 	_current_ball_hurt = 5.0
 	_pending_spawns.clear()
+	_pending_minions = 0
 	_reinforce_timer = 0.0
+	_wave_transitioning = false
 
 	current_wave = 0
 	max_orb_tier = 1
@@ -462,6 +555,9 @@ func _start_new_run() -> void:
 
 	player.global_position = Vector2(0.0, 95.0)
 	player.call("configure_character", char_dict, _installed_upgrades)
+	_arena_redraw_cd = 0.0
+	_update_camera_follow(0.0, true)
+	queue_redraw()
 
 	var tier_cap: int = 8 if _installed_upgrades.has("mythic_tri_star_orbs") else (7 if _installed_upgrades.has("hypernova") else 5)
 	_sync_orb_upgrades(kinetic_orb)
@@ -490,7 +586,7 @@ func _start_new_run() -> void:
 	hud.call("update_combo", style_combo, 0.0)
 	hud.call("update_orb_tier", 1, Color(0.18, 0.90, 1.0, 1.0), tier_cap)
 	if _is_infinite:
-		hud.call("update_infinite_wave", 1, 0, _enemy_attack_mult, _current_ball_hurt, false)
+		hud.call("update_infinite_wave", 1, 0, _enemy_attack_mult, _current_ball_hurt, false, _enemy_hp_mult)
 	else:
 		hud.call("update_wave", 1, total_waves_in_sector, 0, false)
 	hud.call("show_banner", "%s // ENGAGE!" % _current_sector_title, _current_sector_accent)
@@ -498,7 +594,7 @@ func _start_new_run() -> void:
 
 func _refresh_wave_hud(is_boss_wave: bool) -> void:
 	if _is_infinite:
-		hud.call("update_infinite_wave", maxi(1, current_wave), _enemies_alive, _enemy_attack_mult, _current_ball_hurt, is_boss_wave)
+		hud.call("update_infinite_wave", maxi(1, current_wave), _enemies_alive, _enemy_attack_mult, _current_ball_hurt, is_boss_wave, _enemy_hp_mult)
 	else:
 		hud.call("update_wave", maxi(1, current_wave), total_waves_in_sector, _enemies_alive, is_boss_wave)
 
@@ -514,6 +610,8 @@ func _clear_children(container: Node) -> void:
 
 func _get_boss_short_name(archetype_id: int) -> String:
 	match archetype_id:
+		22:
+			return "CYBER SENTINEL"
 		16:
 			return "VULCAN TITAN"
 		18:
@@ -526,14 +624,34 @@ func _get_boss_short_name(archetype_id: int) -> String:
 			return "CHRONO REAPER"
 		21:
 			return "ARCHON ECLIPSE"
+		23:
+			return "OBLIVION SOVEREIGN"
+		24:
+			return "PLAGUE HYDRA"
+		25:
+			return "HELIOS PHOENIX"
+		26:
+			return "ABYSSAL KRAKEN"
 		_:
 			return "OVERLORD AEGIS"
 
+func _get_campaign_wave_diff() -> int:
+	if _is_infinite:
+		return current_wave + 2
+	return int(roundf(float(GameData.selected_level_idx) * 1.45)) + current_wave
+
 func _build_infinite_wave(wave_num: int) -> Array[int]:
 	var roster: Array[int] = []
+	if wave_num > 0 and wave_num % 25 == 0:
+		roster.append(23)
+		if wave_num >= 50:
+			roster.append(14)
+			roster.append(15)
+		return roster
+
 	if wave_num % 3 == 0:
 		var boss_cycle: int = int(float(wave_num) / 3.0) - 1
-		var boss_order: Array[int] = [20, 21, 20, 21, 17, 19, 18, 16]
+		var boss_order: Array[int] = [20, 21, 24, 25, 26, 17, 19, 18, 16]
 		var primary_boss: int = boss_order[boss_cycle % boss_order.size()]
 		roster.append(primary_boss)
 		if wave_num >= 12:
@@ -561,8 +679,10 @@ func _build_infinite_wave(wave_num: int) -> Array[int]:
 func _on_wave_timer_timeout() -> void:
 	if not _run_active:
 		return
+	_wave_transitioning = false
 	current_wave += 1
 	_pending_spawns.clear()
+	_pending_minions = 0
 
 	if not _is_infinite and current_wave > total_waves_in_sector:
 		_trigger_victory()
@@ -571,7 +691,8 @@ func _on_wave_timer_timeout() -> void:
 	var wave_arr: Array = []
 	if _is_infinite:
 		_enemy_attack_mult = 1.0 + float(current_wave - 1) * 0.14
-		_current_ball_hurt = 5.0 + float(current_wave - 1) * 1.0
+		_enemy_hp_mult = 1.0 + float(current_wave - 1) * 0.22 + maxf(0.0, float(current_wave - 10)) * 0.08
+		_current_ball_hurt = 5.0
 		GameFeel.infinite_wave_tempo_boost = float(current_wave - 1) * 1.25
 		_sync_pellet_ball_hurt()
 
@@ -591,6 +712,7 @@ func _on_wave_timer_timeout() -> void:
 		wave_arr = _build_infinite_wave(current_wave)
 	else:
 		_enemy_attack_mult = 1.0
+		_enemy_hp_mult = 1.0
 		_current_ball_hurt = 5.0
 		_sync_pellet_ball_hurt()
 		wave_arr = _sector_waves[clampi(current_wave - 1, 0, _sector_waves.size() - 1)]
@@ -611,21 +733,25 @@ func _on_wave_timer_timeout() -> void:
 		GameFeel.boss_music_mode = true
 		GameFeel.play_boss_warning()
 		GameFeel.add_shake(0.40, 0.025, Color(1.0, 0.24, 0.44, 0.28))
-		hud.call("show_banner", "WARNING // %s AWAKENS!" % _get_boss_short_name(boss_id_in_wave), Color(1.0, 0.34, 0.52, 1.0))
+		if boss_id_in_wave == 23:
+			hud.call("show_banner", "✦ WAVE %d APEX BOSS // OBLIVION SOVEREIGN! ✦" % current_wave, Color(1.0, 0.30, 0.86, 1.0))
+		else:
+			hud.call("show_banner", "WARNING // %s AWAKENS!" % _get_boss_short_name(boss_id_in_wave), Color(1.0, 0.34, 0.52, 1.0))
 	else:
 		GameFeel.boss_music_mode = false
 		if _is_infinite:
 			var atk_pct: int = int(round((_enemy_attack_mult - 1.0) * 100.0))
+			var hp_pct: int = int(round((_enemy_hp_mult - 1.0) * 100.0))
 			hud.call(
 				"show_banner",
-				"∞ WAVE %d — %d FOES | ATK +%d%% | BALL -%d HP!" % [current_wave, _enemies_alive, atk_pct, int(round(_current_ball_hurt))],
+				"∞ WAVE %d — %d FOES | HP +%d%% | ATK +%d%% | BALL -%d HP!" % [current_wave, _enemies_alive, hp_pct, atk_pct, int(round(_current_ball_hurt))],
 				_current_sector_accent
 			)
 		else:
 			hud.call("show_banner", "WAVE %d / %d — INCOMING!" % [current_wave, total_waves_in_sector], _current_sector_accent)
 		GameFeel.play_wave_banner(false)
 
-	var effective_wave_difficulty: int = (current_wave + 2) if _is_infinite else (_current_biome_idx * 2 + current_wave)
+	var effective_wave_difficulty: int = _get_campaign_wave_diff()
 	var spawned_now: int = 0
 	for raw_arch: Variant in wave_arr:
 		var archetype_id: int = int(raw_arch)
@@ -644,19 +770,17 @@ func _spawn_enemy_at(archetype_id: int, spawn_pos: Vector2, wave_diff: int) -> v
 	var inf_w: int = current_wave if _is_infinite else 0
 	var enemy_inst: CharacterBody2D = enemy_scene.instantiate() as CharacterBody2D
 	enemy_inst.position = spawn_pos
-	enemy_inst.call("setup_enemy", archetype_id, player, wave_diff, _enemy_attack_mult, inf_w)
-	enemy_container.add_child(enemy_inst)
-	enemy_inst.call("_configure_archetype", wave_diff)
+	enemy_inst.call("setup_enemy", archetype_id, player, wave_diff, _enemy_attack_mult, inf_w, _enemy_hp_mult)
 
 	_connect_if_needed(enemy_inst, &"died", _on_enemy_died)
 	_connect_if_needed(enemy_inst, &"request_bolt_spawn", _on_enemy_request_bolt)
 	_connect_if_needed(enemy_inst, &"request_minion_spawn", _on_enemy_request_minion)
 	_connect_if_needed(enemy_inst, &"boss_health_updated", _on_boss_health_updated)
 
+	enemy_container.add_child(enemy_inst)
+
 	if BOSS_IDS.has(archetype_id):
-		var boss_max: float = float(enemy_inst.get("max_hp"))
-		var b_title: String = str(enemy_inst.call("get_boss_title")) if enemy_inst.has_method("get_boss_title") else "OVERLORD AEGIS // CONTAINMENT WARDEN"
-		hud.call("update_boss_health", boss_max, boss_max, false, b_title)
+		_refresh_boss_hud()
 
 func _pick_safe_spawn_point() -> Vector2:
 	for _attempt: int in range(36):
@@ -676,32 +800,80 @@ func _pick_safe_spawn_point() -> Vector2:
 	return Vector2(0.0, -210.0)
 
 func _on_enemy_request_minion(archetype_id: int, spawn_pos: Vector2) -> void:
-	if not _run_active:
+	if not _run_active or _wave_transitioning:
 		return
-	_enemies_alive += 1
+	_pending_minions += 1
+	_enemies_alive = _recount_living_enemies()
 	_refresh_wave_hud(GameFeel.boss_music_mode)
 	call_deferred("_deferred_spawn_minion", archetype_id, spawn_pos)
 
 func _deferred_spawn_minion(archetype_id: int, spawn_pos: Vector2) -> void:
-	if not _run_active:
+	_pending_minions = maxi(0, _pending_minions - 1)
+	if not _run_active or _wave_transitioning:
 		return
 	var clamped_pos: Vector2 = Vector2(
 		clampf(spawn_pos.x, -(ARENA_HALF_W - 36.0), ARENA_HALF_W - 36.0),
 		clampf(spawn_pos.y, -(ARENA_HALF_H - 36.0), ARENA_HALF_H - 36.0)
 	).round()
-	var w_diff: int = (current_wave + 2) if _is_infinite else (_current_biome_idx * 2 + current_wave)
+	var w_diff: int = _get_campaign_wave_diff()
 	_spawn_enemy_at(archetype_id, clamped_pos, w_diff)
+	_enemies_alive = _recount_living_enemies()
+	_refresh_wave_hud(GameFeel.boss_music_mode)
 
-func _on_enemy_request_bolt(spawn_pos: Vector2, direction: Vector2, bolt_speed: float, mode_id: int) -> void:
+func _recount_living_enemies(exclude_node: Node = null) -> int:
+	var alive_count: int = _pending_spawns.size() + _pending_minions
+	for child: Node in enemy_container.get_children():
+		if child != exclude_node and is_instance_valid(child) and not child.is_queued_for_deletion() and child.is_in_group("enemies"):
+			if not bool(child.get("_is_dead")):
+				alive_count += 1
+	return alive_count
+
+func _refresh_boss_hud(exclude_node: Node = null) -> void:
+	var total_cur: float = 0.0
+	var total_max: float = 0.0
+	var any_enraged: bool = false
+	var boss_count: int = 0
+	var single_title: String = "OVERLORD AEGIS // CONTAINMENT WARDEN"
+	for child: Node in enemy_container.get_children():
+		if child == exclude_node or not is_instance_valid(child) or child.is_queued_for_deletion() or not child.is_in_group("enemies"):
+			continue
+		if bool(child.get("_is_dead")):
+			continue
+		if child.has_method("is_boss_archetype") and bool(child.call("is_boss_archetype")):
+			boss_count += 1
+			total_cur += maxf(0.0, float(child.get("current_hp")))
+			total_max += maxf(1.0, float(child.get("max_hp")))
+			if bool(child.get("_boss_enraged")):
+				any_enraged = true
+			if child.has_method("get_boss_title"):
+				single_title = str(child.call("get_boss_title"))
+	if boss_count <= 0 or total_cur <= 0.0:
+		hud.call("hide_boss_bar")
+	else:
+		var display_title: String = "TWIN ABYSSAL SOVEREIGNS // DUAL RAID" if boss_count > 1 else single_title
+		hud.call("update_boss_health", total_cur, total_max, any_enraged, display_title)
+
+func _on_enemy_request_bolt(spawn_pos: Vector2, direction: Vector2, bolt_speed: float, mode_id: int, extra_bounces: int = 0, from_boss: bool = false) -> void:
 	if not _run_active or bolt_scene == null:
 		return
+	if bolt_container.get_child_count() >= MAX_ACTIVE_BOLTS:
+		var freed_one: bool = false
+		for old_b: Node in bolt_container.get_children():
+			if is_instance_valid(old_b) and not bool(old_b.get("is_deflected")):
+				bolt_container.remove_child(old_b)
+				old_b.queue_free()
+				freed_one = true
+				break
+		if not freed_one:
+			return
 	var bolt: CharacterBody2D = bolt_scene.instantiate() as CharacterBody2D
+	bolt.position = spawn_pos
 	bolt_container.add_child(bolt)
-	bolt.call("setup_bolt", spawn_pos, direction, bolt_speed, mode_id, _enemy_attack_mult)
+	bolt.call("setup_bolt", spawn_pos, direction, bolt_speed, mode_id, _enemy_attack_mult, extra_bounces, from_boss)
 	_connect_if_needed(bolt, &"deflected_enemy_hit", _on_deflected_bolt_hit)
 
-func _on_boss_health_updated(cur_hp: float, max_hp: float, phase_two: bool, boss_title: String) -> void:
-	hud.call("update_boss_health", cur_hp, max_hp, phase_two, boss_title)
+func _on_boss_health_updated(_cur_hp: float, _max_hp: float, _phase_two: bool, _boss_title: String) -> void:
+	_refresh_boss_hud()
 
 func _on_player_weapon_hit(_world_pos: Vector2, _damage: float, killed: bool) -> void:
 	_bump_combo(0.24 if killed else 0.10)
@@ -728,6 +900,7 @@ func _on_orb_tier_changed(tier: int, _spd: float) -> void:
 	var cap: int = int(kinetic_orb.get("max_tier_cap"))
 	var col: Color = kinetic_orb.call("get_tier_color")
 	hud.call("update_orb_tier", primary_tier, col, cap)
+	_arena_redraw_cd = 0.0
 
 func _on_player_health_changed(cur_hp: float, rally_hp: float, max_hp: float) -> void:
 	hud.call("update_health", cur_hp, rally_hp, max_hp)
@@ -778,14 +951,18 @@ func _on_enemy_died(dead_enemy: Node2D, world_pos: Vector2, base_score: int, was
 	if is_boss:
 		var other_boss_alive: bool = false
 		for chk: Node in enemy_container.get_children():
-			if chk != dead_enemy and is_instance_valid(chk) and chk.has_method("is_boss_archetype") and bool(chk.call("is_boss_archetype")):
+			if chk != dead_enemy and is_instance_valid(chk) and not chk.is_queued_for_deletion() and not bool(chk.get("_is_dead")) and chk.has_method("is_boss_archetype") and bool(chk.call("is_boss_archetype")):
 				other_boss_alive = true
 				break
 
 		if not other_boss_alive:
+			if _wave_transitioning:
+				return
+			_wave_transitioning = true
 			hud.call("hide_boss_bar")
 			GameFeel.boss_music_mode = false
 			_pending_spawns.clear()
+			_pending_minions = 0
 			for rem: Node in enemy_container.get_children():
 				if rem != dead_enemy and is_instance_valid(rem):
 					var rem2d: Node2D = rem as Node2D
@@ -805,13 +982,16 @@ func _on_enemy_died(dead_enemy: Node2D, world_pos: Vector2, base_score: int, was
 				_maybe_drop_pickup(world_pos)
 				_open_between_wave_draft(_is_infinite)
 			return
+		else:
+			_refresh_boss_hud(dead_enemy)
 
 	_maybe_drop_pickup(world_pos)
 
-	_enemies_alive = maxi(0, _enemies_alive - 1)
+	_enemies_alive = _recount_living_enemies(dead_enemy)
 	_refresh_wave_hud(GameFeel.boss_music_mode)
 
-	if _enemies_alive <= 0 and _pending_spawns.is_empty():
+	if not _wave_transitioning and _enemies_alive <= 0 and _pending_spawns.is_empty() and _pending_minions <= 0:
+		_wave_transitioning = true
 		_clear_children(bolt_container)
 		if not _is_infinite and current_wave >= total_waves_in_sector:
 			_trigger_victory()
@@ -990,6 +1170,15 @@ func _on_upgrade_selected(upgrade_id: String) -> void:
 func _spawn_sub_orb(spawn_pos: Vector2, launch_dir: Vector2, duration_sec: float) -> void:
 	if orb_scene == null:
 		return
+	if orb_container.get_child_count() >= MAX_SUB_ORBS:
+		for existing: Node in orb_container.get_children():
+			if is_instance_valid(existing) and float(existing.get("temp_lifetime")) > 0.0:
+				existing.set("temp_lifetime", maxf(float(existing.get("temp_lifetime")), duration_sec if duration_sec > 0.0 else 10.0))
+				if existing.has_method("force_max_overcharge"):
+					existing.call("force_max_overcharge")
+				return
+		if duration_sec > 0.0:
+			return
 	var sub_orb: CharacterBody2D = orb_scene.instantiate() as CharacterBody2D
 	orb_container.add_child(sub_orb)
 	_sync_orb_upgrades(sub_orb)
@@ -1045,8 +1234,35 @@ func _on_player_died() -> void:
 	else:
 		hud.call("show_end_modal", false, false, _current_sector_title, score, max_orb_tier, total_parries, recovered, _installed_upgrades.size())
 
+func _update_camera_follow(delta: float, snap_now: bool = false) -> void:
+	if not is_instance_valid(main_camera) or not is_instance_valid(player):
+		return
+	var vp_size: Vector2 = get_viewport_rect().size
+	if vp_size.x <= 1.0 or vp_size.y <= 1.0:
+		vp_size = Vector2(1280.0, 720.0)
+	var zoom_val: float = maxf(GameFeel.base_camera_zoom, 1.0)
+	var half_view: Vector2 = (vp_size * 0.5) / zoom_val
+	var max_cam_x: float = maxf(0.0, (ARENA_HALF_W + CAMERA_ARENA_MARGIN_X) - half_view.x)
+	var max_cam_y: float = maxf(0.0, (ARENA_HALF_H + CAMERA_ARENA_MARGIN_Y) - half_view.y)
+
+	var aim_vec: Vector2 = player.get("_aim_dir")
+	var vel_lead: Vector2 = player.velocity * CAMERA_VEL_LEAD
+	if vel_lead.length_squared() > 576.0:
+		vel_lead = vel_lead.normalized() * 24.0
+	var desired: Vector2 = player.global_position + aim_vec * CAMERA_AIM_LEAD + vel_lead
+	desired.x = clampf(desired.x, -max_cam_x, max_cam_x)
+	desired.y = clampf(desired.y, -max_cam_y, max_cam_y)
+
+	if snap_now or delta <= 0.0:
+		_camera_pos = desired
+	else:
+		var blend: float = clampf(1.0 - exp(-CAMERA_FOLLOW_SPEED * delta), 0.0, 1.0)
+		_camera_pos = _camera_pos.lerp(desired, blend)
+	main_camera.position = _camera_pos
+
 func _process(delta: float) -> void:
 	if not get_tree().paused:
+		_update_camera_follow(delta, false)
 		_decor_clock += delta
 		if _brazier_frames.size() >= 2:
 			var f_idx: int = int(_decor_clock * 6.5) % 2
@@ -1060,7 +1276,7 @@ func _process(delta: float) -> void:
 			if _reinforce_timer <= 0.0 and enemy_container.get_child_count() < 12:
 				_reinforce_timer = 0.95
 				var next_arch: int = _pending_spawns.pop_front()
-				var wave_diff_r: int = (current_wave + 2) if _is_infinite else (_current_biome_idx * 2 + current_wave)
+				var wave_diff_r: int = _get_campaign_wave_diff()
 				_spawn_enemy_at(next_arch, _pick_safe_spawn_point(), wave_diff_r)
 
 		if _run_active and _combo_timer > 0.0:
@@ -1069,7 +1285,10 @@ func _process(delta: float) -> void:
 				style_combo = 1.0
 			hud.call("update_combo", style_combo, _combo_timer / COMBO_DECAY_SECONDS)
 
-	queue_redraw()
+		_arena_redraw_cd -= delta
+		if _arena_redraw_cd <= 0.0:
+			_arena_redraw_cd = 0.065
+			queue_redraw()
 
 func _draw() -> void:
 	var arena_rect: Rect2 = Rect2(-ARENA_HALF_W, -ARENA_HALF_H, ARENA_HALF_W * 2.0, ARENA_HALF_H * 2.0)
@@ -1088,6 +1307,18 @@ func _draw() -> void:
 		wall_fill = Color(0.24, 0.16, 0.08, 1.0)
 	elif _current_biome_idx == 6:
 		wall_fill = Color(0.22, 0.08, 0.24, 1.0)
+	elif _current_biome_idx == 7:
+		wall_fill = Color(0.12, 0.22, 0.07, 1.0)
+	elif _current_biome_idx == 8:
+		wall_fill = Color(0.24, 0.08, 0.14, 1.0)
+	elif _current_biome_idx == 9:
+		wall_fill = Color(0.26, 0.14, 0.05, 1.0)
+	elif _current_biome_idx == 10:
+		wall_fill = Color(0.15, 0.12, 0.26, 1.0)
+	elif _current_biome_idx == 11:
+		wall_fill = Color(0.06, 0.20, 0.22, 1.0)
+	elif _current_biome_idx == 12:
+		wall_fill = Color(0.22, 0.08, 0.26, 1.0)
 
 	draw_rect(outer_wall, wall_fill, false, 18.0)
 	draw_rect(arena_rect.grow(18.0), Color(0.04, 0.03, 0.08, 1.0), false, 4.0)
