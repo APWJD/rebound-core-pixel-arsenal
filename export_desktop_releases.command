@@ -233,7 +233,7 @@ fi
 
 echo ""
 echo "[2/2] Exporting Windows 64-bit Standalone (.exe + .zip)..."
-rm -rf "$WIN_DIR"/* "$WIN_ZIP"
+rm -rf "$WIN_DIR" "$WIN_ZIP"
 mkdir -p "$WIN_DIR"
 
 "$GODOT_BIN" --headless --path "$GAME_DIR" --export-release "Windows Desktop (EXE)" "$WIN_EXE"
